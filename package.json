@@ -1,0 +1,11 @@
+{
+  "name": "traweller-map",
+  "version": "0.1.0",
+  "private": true,
+  "description": "TraWeller Map - route maps, GIFs and 9:16 story videos from manual stops or Google Timeline.",
+  "scripts": {
+    "build": "python3 build.py",
+    "test": "python3 build.py && node test/logic.test.js && node test/gif.test.js && node test/dom.test.js"
+  },
+  "devDependencies": { "jsdom": "^25.0.0", "@napi-rs/canvas": "^0.1.0" }
+}

@@ -1,0 +1,275 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>TraWeller Map - travel route maps, GIFs and story videos</title>
+<meta name="description" content="TraWeller Map turns your travel stops or Google Timeline into a route map, GIF or 9:16 story video. Free, runs in your browser.">
+<script>
+(function(){
+  // Only count visits on the real deployments, never local dev, forks, or other domains.
+  var allowedHosts = ["arkarjun.github.io", "labs.geominds.in"];
+  if (allowedHosts.indexOf(location.hostname) === -1) return;
+  var s = document.createElement("script");
+  s.async = true;
+  s.src = "//gc.zgo.at/count.js";
+  s.setAttribute("data-goatcounter", "https://trawellermap.goatcounter.com/count");
+  document.head.appendChild(s);
+})();
+</script>
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/maplibre-gl/4.7.1/maplibre-gl.css" />
+<style>
+  :root{ --bg:#f5f6f8; --panel:#ffffff; --border:#e1e4ea; --text:#1c1f26; --muted:#5b6472; --accent:#2f6fed; --radius:10px; }
+  *{box-sizing:border-box;}
+  [hidden]{display:none !important;}
+  body{ margin:0; font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif; background:var(--bg); color:var(--text); height:100vh; height:100dvh; overflow:hidden; }
+  #manualView{position:fixed; inset:0; display:flex;}
+  #importView{position:fixed; inset:0; z-index:4000; background:var(--bg); overflow-y:auto; display:none; justify-content:center; padding:24px 16px;}
+  #importView:not([hidden]){display:flex;} .impBox{width:min(560px,100%); display:flex; flex-direction:column; gap:12px; align-self:flex-start;}
+  #startModal{position:fixed; inset:0; z-index:6000; background:rgba(12,16,26,.6); display:none; align-items:center; justify-content:center; padding:16px; overflow-y:auto;}
+  #startModal:not([hidden]){display:flex;} .startBox{background:#fff; border-radius:16px; padding:28px; width:min(640px,100%); display:flex; flex-direction:column; gap:16px; box-shadow:0 12px 48px rgba(0,0,0,.35);}
+  .startBox h1{font-size:24px;} .startBox p{margin:0; color:var(--muted); font-size:14px; line-height:1.5;}
+  .startCards{display:grid; grid-template-columns:1fr 1fr; gap:12px;} .startCard{text-align:left; padding:16px; border:2px solid var(--border); border-radius:12px; display:flex; flex-direction:column; gap:6px; font-size:14px; min-height:120px; background:#fff;}
+  .startCard strong{font-size:16px;} .startCard span{font-weight:400; color:var(--muted); font-size:13px; line-height:1.4;} .startCard:hover:not(:disabled){border-color:var(--accent); background:#f4f8ff;}
+  .stopRow{display:grid; grid-template-columns:22px 1fr; gap:6px 8px; padding:8px 0; border-bottom:1px solid var(--border); align-items:center;}
+  .stopRow .ctl{grid-column:2; display:flex; gap:6px; align-items:center;} .stopRow .ctl select{flex:1.2;} .stopRow .ctl input{flex:1;}
+  .stopRow .idx{width:20px; height:20px; border-radius:50%; background:var(--accent); color:#fff; font-size:11px; font-weight:700; display:flex; align-items:center; justify-content:center;} .stopRow .name{font-size:13px;} .stopRow .name small{display:block; color:var(--muted); font-size:11px;} .stopRow button.remove{border:none; background:none; color:var(--muted); font-size:18px; padding:0 6px;}
+  .sec{border:1px solid #2a3242; border-radius:10px; padding:8px 10px;} .sec > summary{cursor:pointer; font-weight:700; font-size:13px; color:#c9cfdb;} .sec[open] > summary{margin-bottom:8px;}
+  .sec > *:not(summary){margin-top:8px;} .storyPanel input[type=text], .storyPanel input[type=number], .storyPanel textarea{background:#161b26; border:1px solid #2a3242; color:#e8ebf2; border-radius:7px; padding:7px 8px; font-size:13px; width:100%; font-family:inherit;}
+  .storyPanel input[type=color]{width:44px; height:34px; padding:0; border:1px solid #2a3242; background:#161b26; border-radius:6px;}
+  #txList{list-style:none; margin:0; padding:0; display:flex; flex-direction:column; gap:4px;} #txList li{display:flex; align-items:center; gap:6px;} #txList li button{flex:1; text-align:left; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;} #txList li button.on{border-color:#ffb703;}
+  #txGuide{position:absolute; border:2px dashed #ffb703; pointer-events:none; display:none; border-radius:4px;} .storyStage{touch-action:none; cursor:default;}
+  .fmtBtn.active{background:#eaf1ff !important; color:#0b3d91 !important; border-color:var(--accent) !important;}
+  body.modalOpen{overflow:hidden;}
+  #sidebar{ width:350px; flex-shrink:0; background:var(--panel); border-right:1px solid var(--border); display:flex; flex-direction:column; padding:16px; gap:12px; overflow-y:auto; }
+  h1{font-size:16px; margin:0;} h1 span{display:block; font-size:12px; font-weight:400; color:var(--muted); margin-top:2px;}
+  .card{border:1px solid var(--border); border-radius:var(--radius); padding:12px; display:flex; flex-direction:column; gap:8px;}
+  .card h2, details.card > summary{font-size:12.5px; margin:0 0 2px; text-transform:uppercase; letter-spacing:.04em; color:var(--muted); font-weight:700;}
+  details.card > summary{cursor:pointer; list-style-position:inside;} details.card[open] > summary{margin-bottom:8px;}
+  details.card > *:not(summary){margin-top:8px;} details.card > summary + *{margin-top:0;}
+  label{font-size:12.5px; font-weight:600;}
+  input[type=text], input[type=number], select{ width:100%; padding:7px 8px; border:1px solid var(--border); border-radius:7px; font-size:13px; font-family:inherit; background:#fff; color:var(--text); }
+  button{ padding:7px 10px; border-radius:7px; border:1px solid var(--border); background:#fff; font-size:12.5px; font-weight:600; cursor:pointer; color:var(--text); }
+  button:hover:not(:disabled){border-color:var(--accent);} button:disabled{opacity:.5; cursor:not-allowed;}
+  button:focus-visible, input:focus-visible, select:focus-visible, summary:focus-visible{outline:2px solid var(--accent); outline-offset:2px;}
+  button.primary{background:var(--accent); border-color:var(--accent); color:#fff;}
+  button.toggle.active{background:#eaf1ff; border-color:var(--accent); color:var(--accent);}
+  .row{display:flex; gap:6px;} .row > *{flex:1;}
+  .chk{display:flex; align-items:center; gap:8px;} .chk input{width:auto;} .chk label{font-weight:500;}
+  .hint{font-size:11.5px; color:var(--muted); line-height:1.4;} .hint.warn{color:#b45309;}
+  #waypointList{list-style:none; margin:0; padding:0; display:flex; flex-direction:column;}
+  .wp{display:flex; align-items:center; gap:8px; padding:6px 0;}
+  .wp .idx{ width:20px; height:20px; border-radius:50%; background:var(--accent); color:#fff; font-size:11px; font-weight:700; display:flex; align-items:center; justify-content:center; flex-shrink:0; }
+  .wp .name{flex:1; font-size:13px;} .wp .name small{display:block; color:var(--muted); font-size:11px;}
+  .wp button.remove{border:none; background:none; color:var(--muted); font-size:16px; padding:0 6px; cursor:pointer;} .wp button.remove:hover{color:#d33;}
+  .leg{display:flex; align-items:center; gap:6px; padding:2px 0 2px 26px; font-size:12px; color:var(--muted);}
+  .swatch{width:18px; height:3px; border-radius:2px; flex-shrink:0;}
+  #legend{display:flex; flex-direction:column; gap:6px;} .legendRow{display:flex; align-items:center; gap:8px; font-size:12px;}
+  #mapWrap{flex:1; height:100%; position:relative;} #map{position:absolute; inset:0;}
+  #frameOverlay{position:absolute; inset:0; width:100%; height:100%; object-fit:fill; pointer-events:none; display:none; z-index:1000;}
+  #status{font-size:11.5px; color:var(--muted); min-height:14px;} #status.error{color:#c0392b;}
+  .attribution{font-size:10.5px; color:var(--muted); margin-top:auto; padding-top:8px; border-top:1px solid var(--border);}
+  .stopPin{position:relative; width:22px; height:22px;}
+  .stopPin .dot{display:flex; width:22px; height:22px; border-radius:50%; background:var(--accent); color:#fff; border:2px solid #fff; box-shadow:0 1px 4px rgba(0,0,0,.4); font-size:11px; font-weight:700; align-items:center; justify-content:center;}
+  .placeLabel{position:absolute; left:28px; top:50%; transform:translateY(-50%); white-space:nowrap; background:rgba(255,255,255,.92); border:1px solid var(--border); border-radius:5px; padding:1px 6px; font-size:12px; font-weight:600; color:var(--text);}
+  .planeMarker{font-size:28px; line-height:1; text-shadow:0 0 4px #fff,0 0 4px #fff,0 0 4px #fff; pointer-events:none;}
+  #titleBar{position:absolute; top:0; left:0; right:0; z-index:1001; text-align:center; padding:14px 10px; pointer-events:none; display:none;}
+  #titleBar span{display:inline-block; background:rgba(255,255,255,.88); padding:6px 18px; border-radius:8px; font-size:20px; font-weight:700; color:#1c1f26; box-shadow:0 1px 6px rgba(0,0,0,.15);}
+  #attributionBar{position:absolute; bottom:0; left:0; right:0; z-index:1002; text-align:center; padding:3px 8px; pointer-events:none;}
+  #attributionBar span{display:inline-block; background:rgba(255,255,255,.85); padding:2px 8px; border-radius:4px; font-size:10px; color:#333; line-height:1.4;}
+  #attributionBar a{color:#333; pointer-events:auto;}
+  .framePreviewRow{display:flex; align-items:center; gap:8px;}
+  .framePreviewRow img{width:40px; height:40px; object-fit:cover; border:1px solid var(--border); border-radius:6px; background:repeating-conic-gradient(#eee 0% 25%, #fff 0% 50%) 50%/10px 10px;}
+  .framePreviewRow span{font-size:12px; color:var(--muted); flex:1; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;}
+  input[type=file]{font-size:12px; max-width:100%;}
+  /* story modal */
+  #storyModal{position:fixed; inset:0; z-index:5000; background:#07090e; color:#e8ebf2; display:none; flex-direction:column; padding:0;}
+  #storyModal:not([hidden]){display:flex;}
+  .storyBar{display:flex; align-items:center; gap:14px; padding:10px 16px; border-bottom:1px solid #2a3242; background:#0d111a; padding-top:max(10px, env(safe-area-inset-top));}
+  .storyBar span{font-size:14px; font-weight:600; color:#c9cfdb;}
+  #storyBack{background:#fff; color:#0b1020; border:2px solid #fff; font-size:15px; font-weight:700; padding:10px 18px; min-height:44px; border-radius:999px; box-shadow:0 2px 10px rgba(0,0,0,.5);}
+  #storyBack:hover:not(:disabled){background:#dbe8ff; border-color:#dbe8ff;} #storyBack:focus-visible{outline:3px solid #ffb703; outline-offset:2px;}
+  .storyBody{flex:1; min-height:0; display:flex; align-items:center; justify-content:center; gap:28px; padding:16px;}
+  .storyStage{position:relative; height:100%; aspect-ratio:9/16; max-width:60vw; background:#000; border-radius:14px; overflow:hidden;}
+  #storyCanvas{width:100%; height:100%; display:block;}
+  #storyLoading{position:absolute; inset:0; display:flex; align-items:center; justify-content:center; text-align:center; padding:24px; background:rgba(0,0,0,.7); font-size:14px;}
+  .storyPanel{width:320px; display:flex; flex-direction:column; gap:12px; max-height:100%; overflow-y:auto;}
+  .storyPanel h2{margin:0; font-size:16px;} .spHead{display:flex; justify-content:space-between; align-items:center;}
+  #spProgWrap{display:flex; gap:8px; align-items:center;} #spProgWrap progress{flex:1; height:14px;}
+  .mapBtn,#backdrop{display:none;}
+  .storyPanel label{color:#c9cfdb;} .storyPanel .hint{color:#98a1b3;}
+  .storyPanel button{background:#161b26; border-color:#2a3242; color:#e8ebf2;} .storyPanel button.primary{background:var(--accent); border-color:var(--accent); color:#fff;}
+  .storyPanel select{background:#161b26; border-color:#2a3242; color:#e8ebf2;}
+  #spStatus{font-size:12px; color:#9fd1ff; min-height:16px;} #spTime{font-variant-numeric:tabular-nums; font-size:12.5px; align-self:center; color:#c9cfdb;}
+  .storyPanel input[type=range]{width:100%;}
+  #storyMapHost{position:fixed; left:-20000px; top:0; width:1080px; height:1920px; pointer-events:none;}
+  .maplibregl-ctrl-attrib{display:none;}
+  /* mobile */
+  @media (max-width: 820px){
+    #manualView{flex-direction:column;} .startCards{grid-template-columns:1fr;}
+    #sidebar{position:fixed; top:0; left:0; bottom:0; width:min(88vw,360px); z-index:3000; transform:translateX(-102%); transition:transform .22s ease; box-shadow:4px 0 24px rgba(0,0,0,.3); padding-top:max(16px, env(safe-area-inset-top));}
+    body.menuOpen #sidebar{transform:none;}
+    body.menuOpen #backdrop{display:block; position:fixed; inset:0; background:rgba(0,0,0,.45); z-index:2999;}
+    #mapWrap{flex:1; width:100%; min-height:0;}
+    .mapBtn{display:block; position:absolute; z-index:1003; top:10px; padding:10px 14px; min-height:44px; font-size:14px; box-shadow:0 2px 8px rgba(0,0,0,.25);}
+    #menuBtn{left:10px;} #storyBtnMap{right:10px;}
+        input[type=text], input[type=number], select{font-size:16px; padding:10px;}
+    button{min-height:40px; font-size:14px;}
+    .wp button.remove{min-width:40px; min-height:40px;}
+    .storyBody{flex-direction:column; gap:10px; padding:10px; justify-content:flex-start;}
+    .storyStage{flex:1; min-height:0; height:auto; max-width:100%; max-height:100%; aspect-ratio:9/16; align-self:center;}
+    .storyPanel{width:100%; max-height:38dvh; flex-shrink:0; padding-bottom:env(safe-area-inset-bottom);}
+    #storyBack{flex:1; text-align:center;} .storyBar span{display:none;}
+  }
+</style>
+</head>
+<body>
+
+<div id="manualView">
+<div id="backdrop"></div>
+<div id="sidebar">
+  <h1>TraWeller Map <span>Enter your stops, then open the studio</span></h1>
+  <div class="row"><button id="changeSrc" type="button">&#8592; Change source</button><button class="primary" id="openStoryBtn" type="button" disabled>Next: Studio &#8594;</button></div>
+  <span class="hint" id="storyHint">Add at least two stops to continue.</span>
+
+  <div class="card">
+    <h2>Add a stop</h2>
+    <label for="placeInput">Place name or &ldquo;lat, lon&rdquo;</label>
+    <input type="text" id="placeInput" placeholder="e.g. Delhi  or  12.9716, 77.5946" autocomplete="off">
+    <div class="row"><div><label for="modeIn">Mode of arrival</label><select id="modeIn"></select></div><div><label for="dateIn">Date</label><input type="date" id="dateIn"></div></div>
+    <button class="primary" id="addBtn" type="button">Add stop</button>
+    <button class="toggle" id="clickModeBtn" type="button" aria-pressed="false">Click-to-add on map: off</button>
+    <span class="hint">The first stop has no arrival mode. Stops are kept in date order. Click-to-add uses the mode and date above.</span>
+  </div>
+
+  <div id="status" role="status" aria-live="polite"></div>
+
+  <div class="card">
+    <h2>Stops (<span id="wpCount">0</span>)</h2>
+    <div id="waypointList"></div>
+    <button id="clearBtn" type="button">Clear all</button>
+  </div>
+
+  <div class="card"><h2>Legend</h2><div id="legend"></div></div>
+
+  <div class="card">
+    <h2>Editor map style</h2>
+    <label for="basemapSel">Style</label>
+    <select id="basemapSel"></select>
+    <div class="chk"><input type="checkbox" id="terrainChk"><label for="terrainChk">3D terrain (drag with right-click to rotate)</label></div>
+    <span class="hint">Studio has its own style, darkness and overlay options.</span>
+  </div>
+
+  <div class="attribution">TraWeller Map &middot; engine <a href="https://maplibre.org/" target="_blank" rel="noopener">MapLibre GL JS</a> &middot; geocoding via <a href="https://nominatim.org/" target="_blank" rel="noopener">Nominatim</a>.</div>
+</div>
+
+<div id="mapWrap">
+  <div id="map"></div>
+  <button class="mapBtn" id="menuBtn" type="button" aria-label="Open stops menu" aria-expanded="false">&#9776; Stops</button>
+  <button class="mapBtn primary" id="storyBtnMap" type="button" disabled>Studio &#8594;</button>
+  <div id="attributionBar"><span id="attributionBarText"></span></div>
+</div>
+</div>
+
+<div id="importView" hidden>
+  <div class="impBox">
+    <h1>Import Google Timeline <span style="display:block;font-size:12px;font-weight:400;color:var(--muted);margin-top:2px">TraWeller Map</span></h1>
+    <div class="card">
+      <label for="tlFile">Timeline export (.json)</label>
+      <input type="file" id="tlFile" accept="application/json,.json">
+      <button id="tlSample" type="button">Try a synthetic sample year</button>
+      <span class="hint">Read in your browser only - the file is never uploaded. Only ~5 km grid cells are sent to OpenStreetMap to name cities. Export Timeline from the Google Maps app on your phone (Records.json isn't enough: it has no travel modes).</span>
+    </div>
+    <div class="card" id="tlOptions" hidden>
+      <label for="tlYear">Year</label><select id="tlYear"></select>
+      <div class="chk"><input type="checkbox" id="tlHide" checked><label for="tlHide">Hide my home (show city level only)</label></div>
+      <div class="chk"><input type="checkbox" id="tlWalk"><label for="tlWalk">Include walking &amp; cycling</label></div>
+      <div id="tlInfo" class="hint" aria-live="polite"></div>
+      <button id="tlClear" type="button">Clear imported trips</button>
+    </div>
+    <div id="impStatus" role="status" aria-live="polite" class="hint"></div>
+    <div class="row"><button id="impBack" type="button">&#8592; Change source</button><button class="primary" id="tlGo" type="button" disabled>Next: Studio &#8594;</button></div>
+    <button id="tlSkip" type="button" hidden>Skip place naming and continue</button>
+  </div>
+</div>
+
+<div id="startModal" role="dialog" aria-modal="true" aria-labelledby="startTitle">
+  <div class="startBox">
+    <h1 id="startTitle">TraWeller Map</h1>
+    <p>Turn your journey into a route map, a GIF or a 9:16 story video. Everything runs in your browser. How do you want to start?</p>
+    <div class="startCards">
+      <button class="startCard" id="startManual" type="button"><strong>Enter manually</strong><span>Add stops with place, mode of transport and date.</span></button>
+      <button class="startCard" id="startTimeline" type="button"><strong>Import Google Timeline</strong><span>Upload your Timeline .json. Trips are cleaned and your home is hidden.</span></button>
+    </div>
+  </div>
+</div>
+
+<div id="storyModal" role="dialog" aria-modal="true" aria-label="TraWeller Map studio" hidden>
+  <div class="storyBar"><button id="storyBack" type="button" aria-label="Back to editor">&#8592; Back to editor</button><span>TraWeller Map studio (9:16)</span></div>
+  <div class="storyBody">
+  <div class="storyStage" id="storyStage">
+    <canvas id="storyCanvas" width="1080" height="1920" role="img" aria-label="Animated travel story preview"></canvas>
+    <div id="txGuide"></div>
+    <div id="storyLoading">Preparing map&hellip;</div>
+  </div>
+  <div class="storyPanel">
+    <div class="row"><button class="primary" id="spPlay" type="button" aria-pressed="false">Play</button><button id="spRestart" type="button">Restart</button><span id="spTime">0:00 / 0:00</span></div>
+    <input type="range" id="spScrub" min="0" max="100" step="0.01" value="0" aria-label="Timeline position">
+
+    <details class="sec"><summary>Look &amp; overlays</summary>
+      <label for="spBase">Base map</label><select id="spBase"></select>
+      <label for="spDark">Darkness</label><input type="range" id="spDark" min="0" max="90" value="55">
+      <div class="chk"><input type="checkbox" id="spTerrain" checked><label for="spTerrain">3D terrain</label></div>
+      <label for="titleInput">Map title (shown at the start and on the summary card)</label>
+      <input type="text" id="titleInput" placeholder="e.g. My 2026 in motion">
+      <div class="chk"><input type="checkbox" id="indiaBoundaryChk"><label for="indiaBoundaryChk">Show India boundary (DataMeet)</label></div>
+      <label for="frameInput">Frame overlay (PNG or SVG)</label>
+      <input type="file" id="frameInput" accept="image/png,image/svg+xml">
+      <div class="framePreviewRow" id="framePreviewRow" style="display:none;"><img id="frameThumb" alt="Frame preview"><span id="frameName"></span><button id="removeFrameBtn" type="button">Remove</button></div>
+    </details>
+
+    <details class="sec"><summary>Text</summary>
+      <button class="primary" id="txAdd" type="button">+ Add text</button>
+      <ul id="txList" aria-label="Text items"></ul>
+      <div id="txEditor" hidden>
+        <label for="txText">Text</label><textarea id="txText" rows="2"></textarea>
+        <div class="row"><div><label for="txFont">Font</label><select id="txFont"></select></div><div><label for="txColor">Colour</label><br><input type="color" id="txColor" value="#ffffff"></div></div>
+        <label for="txSize">Size <span id="txSizeV"></span></label><input type="range" id="txSize" min="16" max="220" value="64">
+        <div class="row"><button class="toggle fmtBtn" id="txB" type="button" aria-pressed="false" aria-label="Bold"><b>B</b></button><button class="toggle fmtBtn" id="txI" type="button" aria-pressed="false" aria-label="Italic"><i>I</i></button><button class="toggle fmtBtn" id="txU" type="button" aria-pressed="false" aria-label="Underline"><u>U</u></button></div>
+        <label for="txX">Horizontal position</label><input type="range" id="txX" min="0" max="100" value="50">
+        <label for="txY">Vertical position</label><input type="range" id="txY" min="0" max="100" value="50">
+        <button id="txDel" type="button">Delete this text</button>
+        <span class="hint" id="txHint">Tip: drag the text on the preview to move it.</span>
+      </div>
+    </details>
+
+    <details class="sec" open><summary>Export</summary>
+      <label for="exFormat">Format</label>
+      <select id="exFormat"><option value="video">Video (recorded in this browser)</option><option value="gif">Animated GIF</option><option value="image">Static image (PNG)</option></select>
+      <div id="optGif" hidden><div class="row"><div><label for="spGifSize">GIF size</label><select id="spGifSize"><option value="270">Small 270&times;480</option><option value="360" selected>Medium 360&times;640</option><option value="540">Large 540&times;960</option></select></div>
+      <div><label for="spGifSpeed">GIF speed</label><select id="spGifSpeed"><option value="auto" selected>Auto (&le;40 s)</option><option value="1">1&times;</option><option value="2">2&times;</option><option value="4">4&times;</option></select></div></div></div>
+      <div id="optImg" hidden><label for="imgWhich">Image of</label><select id="imgWhich"><option value="now">Current preview frame</option><option value="final">Final overview of all routes</option><option value="card">Summary card</option></select></div>
+      <div class="row"><button class="primary" id="exGo" type="button">Export</button><button id="spGifCancel" type="button" hidden>Cancel</button></div>
+      <div id="spProgWrap" hidden><progress id="spProg" max="100" value="0"></progress><span id="spProgTxt">0%</span></div>
+      <button id="spJson" type="button">Download story data (.json) for the MP4 script</button>
+      <p class="hint" id="exHint">Video records in real time (WebM, or MP4 in some browsers) - keep the tab visible. For a guaranteed 1080&times;1920 MP4, download the story data and run <code>export-video.mjs</code>.</p>
+      <div id="spStatus" role="status" aria-live="polite"></div>
+    </details>
+  </div>
+  </div>
+</div>
+<div id="storyMapHost" aria-hidden="true"></div>
+<img id="frameOverlay" alt="" hidden>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/maplibre-gl/4.7.1/maplibre-gl.js"></script>
+<script>
+/*__LOGIC__*/
+</script>
+<script>
+/*__GIF__*/
+</script>
+<script>
+/*__APP__*/
+</script>
+</body>
+</html>

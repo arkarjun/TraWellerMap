@@ -1,0 +1,74 @@
+# TraWeller Map - handoff (read this first in a new session)
+
+Owner: Arjun (arkives.in / Geominds). Date of this handoff: 2026-12-29.
+
+## 1. Goal
+TraWeller Map is a standalone, single-file browser tool that turns a journey into a route map, animated GIF or 9:16 story video.
+Two inputs: manual stops (place, mode of arrival, date) or Google Timeline JSON. It started inside the Schemify project and is now moved out.
+Targets: GitHub repo https://github.com/arkarjun/TraWellerMap, GitHub Pages (https://arkarjun.github.io/TraWellerMap/), and Netlify at `labs.geominds.in/traweller`.
+
+## 2. Current state (end of this session)
+- Built and passing automated tests (logic 31, gif 4, dom ~85 checks, all with a stubbed MapLibre/canvas). **Never opened in a real browser**: WebGL rendering, 3D terrain look, camera framing, MediaRecorder, mobile layout and touch dragging are untested.
+- Not committed or pushed. The folder is not a git repo yet; Arjun adds it to GitHub Desktop (remote arkarjun/TraWellerMap) and I drive commit/push only after he confirms.
+- GitHub Pages and Netlify are not set up for this repo yet.
+- Schemify cleanup (delete travel-map items from the Schemify repo/folders) is **pending Arjun's explicit deletion approval**; nothing deleted yet.
+- Live old page https://arkarjun.github.io/Schemify/travel-map/ still serves the old Leaflet version.
+
+## 3. Active files (this folder)
+- `index.html` - BUILT output (do not edit by hand; run `python3 build.py`).
+- `src/template.html` - markup + CSS. Views: `#manualView` (sidebar + `#map`), `#importView`, `#startModal`, `#storyModal` (studio), hidden `#storyMapHost`.
+- `src/app.js` - UI + MapLibre. Sections: basemaps (23), main (editor) map, manual stops, Timeline import, story engine (second hidden 1080x1920 map composited with a 2D HUD onto `#storyCanvas`), studio look, text overlays + brand text, exports (video / GIF / PNG), start flow, `window.TM` headless hooks.
+- `src/logic.js` - pure logic (`window.TMLogic`): Timeline parsing (3 layouts), cleaning, home detection/hiding, story pacing, sample data.
+- `src/gif.js` - GIF encoder (`window.TMGif`).
+- `build.py` - inlines logic.js, gif.js, app.js into the template -> `index.html`.
+- `export-video.mjs` - local Playwright + ffmpeg MP4 renderer (uses `window.TM`).
+- `test/` - `logic.test.js`, `gif.test.js`, `dom.test.js` (jsdom), `visual.js` (skia render of HUD frames). Run with `NODE_PATH` pointing at a folder with `jsdom` and `@napi-rs/canvas` (in the old scratch session it was the outputs `node_modules`; otherwise `npm i`).
+- `README.md`, `netlify.toml`, `package.json`, `.gitignore`, `CLAUDE.md` (standing rules), `ux-ui-auditor.md` (UX rubric).
+
+## 4. Changes made (summary of the project history)
+1. Old Leaflet "travel map" page (manual stops, mode icons, 23 base maps, India boundary, frame, PNG export) - lives only in the Schemify repo `travel-map/` (to be deleted).
+2. Migrated whole tool to MapLibre; added Google Timeline import (clean GPS glitches, RDP simplify, great-circle flights, hide home to city level, name places via Nominatim with ~5 km cell centres only), 9:16 story animation (month label, km counter, route names, summary card), in-browser recording and local MP4 script.
+3. Added GIF export (shared 255-colour palette, frame differencing), mobile layout, visible Back button + history/back-gesture handling.
+4. This session: merged into one product named **TraWeller Map**: start modal; manual table with place/mode/date (sorted by date; accepts `lat, lon`; click-to-add kept); Timeline import step; studio with Look (base, darkness, terrain, title, India boundary, frame), multiple draggable text overlays (font, size, colour, B/I/U, on/off, position sliders), locked-on brand text `TraWeller <3 (labs.geominds.in/traweller)` (style + position adjustable, draggable, default bottom-centre, cannot be removed), export as video / GIF / static PNG (current frame, final overview, or summary card). Overlays are drawn into every frame so video, GIF and PNG match; story JSON (version 2) carries overlays.
+
+## 5. What failed and why (lessons)
+- Edit tool path-recall errors earlier -> use bash + python replace scripts with `assert old in s`.
+- Playwright/Chromium cannot download in the sandbox -> the Playwright half of `export-video.mjs` is unverified (ffmpeg half verified with a fake playwright).
+- Sandbox has no real browser/WebGL and the in-app browser pane cannot open `file://` or localhost -> only stub-based tests exist.
+- Scrub slider bug (pause() reset slider before it was read) - fixed. HUD overlap (month vs km) and attribution overflow - fixed.
+- Leaflet-era claim that OpenTopo/Esri tiles block canvas export was wrong; CORS verified OK for OSM, OpenTopo, Esri, AWS terrarium, Papers, DataMeet, Nominatim.
+- jsdom: needs stubs for `URL.revokeObjectURL`, `toBlob`, `getImageData`, `map.resize`.
+- Deleting files in the mounted Schemify workspace folder is blocked until permission is granted (`allow_cowork_file_delete`).
+
+## 6. Next steps
+1. Arjun tests `index.html` locally (`python3 -m http.server 8000` in this folder -> http://localhost:8000/) on desktop and phone; report issues (3D terrain, camera, recording, text drag, GIF size).
+2. Add this folder to GitHub Desktop (remote arkarjun/TraWellerMap), commit, push (only on Arjun's go-ahead). Enable GitHub Pages (main, root).
+3. Netlify: connect the repo (publish `.`). For `labs.geominds.in/traweller`: the Netlify site serving `labs.geominds.in` is the **Schemify** site (its `netlify.toml` rewrites `/schemify`). Add there: `[[redirects]] from="/traweller/*" to="https://<traweller-site>.netlify.app/:splat" status=200 force=true` (and `/traweller`). Needs Arjun's approval since it edits the Schemify repo.
+4. Schemify cleanup after approval: delete `travel-map/` from the repo, delete travel-map files/scratch from the workspace folders; do not touch Schemify's own files.
+5. Then: UX polish, README screenshots/GIF, optional LICENSE, favicon/OG tags.
+
+## 7. Standing instructions (from CLAUDE.md and project instructions - keep verbatim)
+- Do not create any artefacts before confirming.
+- Do not edit the code before confirming.
+- Always ask, never assume.
+- Start only when there is enough clarity.
+- Optimise tokens as far as possible.
+- For any UI/UX change, use the rubric in `ux-ui-auditor.md`: audit against it before proposing/implementing and re-check affected areas afterwards.
+- Update all relevant places according to the new changes; check this before pushing to the git repo.
+- Do not push any changes to git without Arjun's confirmation.
+- Ask relevant permission before any deletion (Arjun will provide it).
+- Also: never expose internal sandbox paths to the user; final deliverables go in the workspace folder (this folder); keep replies concise; no browser fetching via bash curl (use the provided fetch/browser tools).
+- Branding: "TraWeller Map" everywhere; brand text is always on.
+
+## 8. Things that may have been missed
+- Real-browser verification of everything above (biggest risk), including iOS Safari (MediaRecorder MP4/WebM support, 100dvh, 16 px inputs).
+- OSM tile usage policy and Nominatim policy (1 req/s, valid referrer, no heavy use) - fine for personal use; a public launch may need a own tile/geocoding provider or an attribution/contact line.
+- Re:Earth Papers and other base-map terms; credits are shown on each export (keep it that way).
+- LICENSE for the new repo (Schemify has one; none copied), favicon, social/OG meta, analytics/privacy statement (Timeline never uploaded - say so on the page).
+- Frame overlay image is not stored in story JSON, so the MP4 script renders without it.
+- No save/load of a project, no undo for stops, no guided tour (rubric weak spots).
+- The brand text can be dragged over the map attribution pill (bottom); attribution is drawn last so it stays readable but can overlap.
+- The finale shows the map title at y=470; a user text placed there will overlap it.
+- Long GIFs (many seconds at Large size) can be big; Auto speed caps at about 40 s.
+- Schemify README/TUTORIAL do not mention the travel map (checked), so no doc edits are needed there.
+- Old URL `arkarjun.github.io/Schemify/travel-map/` will 404 after cleanup (Arjun chose "just delete it").

@@ -1,0 +1,10 @@
+# TraWeller Map - static single-file app (index.html is built from src/ by build.py).
+# No build step on Netlify: publish the repo root.
+[build]
+  publish = "."
+
+[[headers]]
+  for = "/*"
+  [headers.values]
+    X-Content-Type-Options = "nosniff"
+    Referrer-Policy = "strict-origin-when-cross-origin"
