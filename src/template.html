@@ -246,13 +246,15 @@
     <details class="sec" open><summary>Export</summary>
       <label for="exFormat">Format</label>
       <select id="exFormat"><option value="video">Video (recorded in this browser)</option><option value="gif">Animated GIF</option><option value="image">Static image (PNG)</option></select>
+      <div id="optVideo" hidden><label for="spVideoFormat">Video format</label><select id="spVideoFormat"><option value="mp4">MP4 (recommended - plays everywhere)</option><option value="webm">WebM (smaller file)</option></select>
+      <p class="hint" id="spVideoFormatHint"></p></div>
       <div id="optGif" hidden><div class="row"><div><label for="spGifSize">GIF size</label><select id="spGifSize"><option value="270">Small 270&times;480</option><option value="360" selected>Medium 360&times;640</option><option value="540">Large 540&times;960</option></select></div>
       <div><label for="spGifSpeed">GIF speed</label><select id="spGifSpeed"><option value="auto" selected>Auto (&le;40 s)</option><option value="1">1&times;</option><option value="2">2&times;</option><option value="4">4&times;</option></select></div></div></div>
       <div id="optImg" hidden><label for="imgWhich">Image of</label><select id="imgWhich"><option value="now">Current preview frame</option><option value="final">Final overview of all routes</option><option value="card">Summary card</option></select></div>
       <div class="row"><button class="primary" id="exGo" type="button">Export</button><button id="spGifCancel" type="button" hidden>Cancel</button></div>
       <div id="spProgWrap" hidden><progress id="spProg" max="100" value="0"></progress><span id="spProgTxt">0%</span></div>
       <button id="spJson" type="button">Download story data (.json) for the MP4 script</button>
-      <p class="hint" id="exHint">Video records in real time (WebM, or MP4 in some browsers) - keep the tab visible. For a guaranteed 1080&times;1920 MP4, download the story data and run <code>export-video.mjs</code>.</p>
+      <p class="hint" id="exHint">Video records in real time in the format picked above - keep the tab visible. For a guaranteed 1080&times;1920 MP4 regardless of browser, download the story data and run <code>export-video.mjs</code>.</p>
       <div id="spStatus" role="status" aria-live="polite"></div>
     </details>
   </div>

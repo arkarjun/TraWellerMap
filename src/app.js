@@ -521,12 +521,42 @@ $("spJson").addEventListener("click", function(){
   a.href = URL.createObjectURL(blob); a.download = "traweller-story.json"; a.click(); setTimeout(function(){ URL.revokeObjectURL(a.href); }, 2000);
   $("spStatus").textContent = "Saved traweller-story.json (only the cleaned, home-hidden routes, no frame image). Run export-video.mjs on it for a true MP4.";
 });
-function pickMime(){ var c = ["video/mp4;codecs=avc1.42E01E", "video/mp4", "video/webm;codecs=vp9", "video/webm;codecs=vp8", "video/webm"]; for (var i = 0; i < c.length; i++) if (window.MediaRecorder && MediaRecorder.isTypeSupported(c[i])) return c[i]; return ""; }
+function pickMimeFor(fmt){
+  var mp4c = ["video/mp4;codecs=avc1.42E01E", "video/mp4;codecs=h264", "video/mp4"];
+  var webmc = ["video/webm;codecs=vp9", "video/webm;codecs=vp8", "video/webm"];
+  var c = fmt === "webm" ? webmc : mp4c;
+  for (var i = 0; i < c.length; i++) if (window.MediaRecorder && MediaRecorder.isTypeSupported(c[i])) return c[i];
+  return "";
+}
+var videoFmtChecked = false;
+function initVideoFormatSupport(){
+  if (videoFmtChecked) return; videoFmtChecked = true;
+  var sel = $("spVideoFormat"), mp4Ok = !!pickMimeFor("mp4"), webmOk = !!pickMimeFor("webm");
+  var optMp4 = sel.querySelector('option[value="mp4"]'), optWebm = sel.querySelector('option[value="webm"]');
+  optMp4.disabled = !mp4Ok; optWebm.disabled = !webmOk;
+  if (!mp4Ok) optMp4.textContent = "MP4 (not supported in this browser)";
+  if (!webmOk) optWebm.textContent = "WebM (not supported in this browser)";
+  sel.value = mp4Ok ? "mp4" : (webmOk ? "webm" : "mp4");
+  var hint = $("spVideoFormatHint");
+  if (!mp4Ok && !webmOk){ hint.textContent = "This browser can't record video at all - use the MP4 script instead."; hint.className = "hint warn"; }
+  else if (!mp4Ok){ hint.textContent = "This browser can only record WebM. For MP4, use the MP4 script, a different browser, or a recent iPhone/Safari."; hint.className = "hint warn"; }
+  else if (!webmOk){ hint.textContent = "This browser can only record MP4 (that's fine - MP4 plays everywhere)."; hint.className = "hint"; }
+  else { hint.textContent = "MP4 plays on the most devices and apps; WebM is sometimes a little smaller."; hint.className = "hint"; }
+}
+$("spVideoFormat").addEventListener("change", function(){
+  var sel = $("spVideoFormat");
+  if (sel.options[sel.selectedIndex].disabled){ $("spStatus").textContent = "This browser can't record that format - pick the other one."; }
+});
 function startRecording(){
   if (!story) return;
   if (recording){ $("spStatus").textContent = "Already recording."; return; }
   if (!window.MediaRecorder || !$("storyCanvas").captureStream){ $("spStatus").textContent = "This browser can't record canvas video. Use the MP4 script instead."; return; }
-  var mime = pickMime(), stream = $("storyCanvas").captureStream(30), chunks = [];
+  var wantFmt = $("spVideoFormat").value, mime = pickMimeFor(wantFmt), fellBack = "";
+  if (!mime){ var other = wantFmt === "mp4" ? "webm" : "mp4"; mime = pickMimeFor(other);
+    if (!mime){ $("spStatus").textContent = "This browser can't record video. Use the MP4 script instead."; return; }
+    fellBack = wantFmt.toUpperCase() + " isn't supported here - recording " + other.toUpperCase() + " instead. ";
+  }
+  var stream = $("storyCanvas").captureStream(30), chunks = [];
   var rec = new MediaRecorder(stream, mime ? { mimeType: mime, videoBitsPerSecond: 12000000 } : { videoBitsPerSecond: 12000000 });
   rec.ondataavailable = function(e){ if (e.data && e.data.size) chunks.push(e.data); };
   rec.onstop = function(){
@@ -534,7 +564,7 @@ function startRecording(){
     a.href = URL.createObjectURL(blob); a.download = "traweller-story." + ext; a.click(); setTimeout(function(){ URL.revokeObjectURL(a.href); }, 4000);
     $("spStatus").textContent = "Saved traweller-story." + ext + (ext === "webm" ? " (WebM - use the MP4 script for MP4)." : "."); $("exGo").disabled = false;
   };
-  recording = { rec: rec }; $("exGo").disabled = true; $("spStatus").textContent = "Recording in real time - keep this tab visible until it finishes.";
+  recording = { rec: rec }; $("exGo").disabled = true; $("spStatus").textContent = fellBack + "Recording in real time - keep this tab visible until it finishes.";
   pause(); tNow = 0; render(0); rec.start(); play();
 }
 function dl(blob, name){ var a = document.createElement("a"); a.href = URL.createObjectURL(blob); a.download = name; a.click(); setTimeout(function(){ URL.revokeObjectURL(a.href); }, 4000); }
@@ -595,8 +625,8 @@ $("frameInput").addEventListener("change", function(e){
 });
 $("removeFrameBtn").addEventListener("click", function(){ frameOverlay.removeAttribute("src"); $("framePreviewRow").style.display = "none"; $("frameInput").value = ""; if (story && !playing) render(tNow); });
 
-// ---------------------------------------------------------------- text overlays + TraWeller brand text (drawn into every frame)
-var BRAND_TEXT = "TraWeller <3 (labs.geominds.in/traweller)";
+// ---------------------------------------------------------------- text overlays + TraWeller Map brand text (drawn into every frame)
+var BRAND_TEXT = "TraWeller Map <3 (labs.geominds.in/traweller)";
 var FONTS = {
   sans: { label: "Sans", css: FONT }, serif: { label: "Serif", css: 'Georgia, "Times New Roman", serif' }, mono: { label: "Mono", css: 'ui-monospace, "SF Mono", Menlo, Consolas, monospace' },
   display: { label: "Display", css: 'Impact, "Arial Black", sans-serif' }, script: { label: "Script", css: '"Brush Script MT", "Snell Roundhand", "Segoe Script", cursive' }
@@ -627,7 +657,7 @@ function redrawNow(){ if (story && !playing) render(tNow); else updateGuide(); }
 function renderTxList(){
   var ul = $("txList"); ul.innerHTML = "";
   allItems().forEach(function(o){
-    var li = document.createElement("li"), label = o.locked ? "TraWeller brand text (always on)" : (String(o.text).split("\n")[0] || "(empty text)");
+    var li = document.createElement("li"), label = o.locked ? "TraWeller Map brand text (always on)" : (String(o.text).split("\n")[0] || "(empty text)");
     if (!o.locked){ var cb = document.createElement("input"); cb.type = "checkbox"; cb.checked = o.on; cb.setAttribute("aria-label", "Show text: " + label); cb.style.width = "auto"; cb.addEventListener("change", function(){ o.on = cb.checked; if (!o.on && selId === o.id) selectItem(null); redrawNow(); }); li.appendChild(cb); }
     var b = document.createElement("button"); b.type = "button"; b.textContent = label; b.className = o.id === selId ? "on" : ""; b.addEventListener("click", function(){ selectItem(o.id); }); li.appendChild(b);
     ul.appendChild(li);
@@ -677,8 +707,9 @@ renderTxList();
 
 // ---------------------------------------------------------------- export: video / GIF / static image
 function updateFmt(){
-  var f = $("exFormat").value; $("optGif").hidden = f !== "gif"; $("optImg").hidden = f !== "image"; $("exHint").hidden = f !== "video";
+  var f = $("exFormat").value; $("optVideo").hidden = f !== "video"; $("optGif").hidden = f !== "gif"; $("optImg").hidden = f !== "image"; $("exHint").hidden = f !== "video";
   $("exGo").textContent = f === "video" ? "Record video" : f === "gif" ? "Export GIF" : "Export PNG";
+  if (f === "video") initVideoFormatSupport();
 }
 $("exFormat").addEventListener("change", updateFmt); updateFmt();
 function exportImage(){

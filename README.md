@@ -24,7 +24,7 @@ import, happens in your own browser tab.
 - **23 base maps** with adjustable darkness and optional 3D terrain, plus an India boundary
   overlay, a frame overlay and a map title.
 - **Studio editor**: multiple draggable text overlays (font, size, colour, bold/italic/underline,
-  position), and a locked TraWeller brand text that is always on.
+  position), and a locked TraWeller Map brand text that is always on.
 - **Three export formats**: a 9:16 story video (recorded in the browser, or rendered to MP4
   locally with the bundled script), an animated GIF, or a static PNG (current frame, final
   overview, or summary card).
