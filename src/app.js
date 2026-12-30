@@ -137,6 +137,7 @@ function reverseName(lat, lon){
 // ---------------------------------------------------------------- manual stops (place, mode of arrival, date)
 var waypoints = [], markers = [], clickModeOn = false, source = "manual";
 function dateMs(d){ var t = d ? Date.parse(d + "T12:00:00") : NaN; return isNaN(t) ? null : t; }
+function msToISO(ms){ if (ms == null) return todayISO(); var d = new Date(ms), m = d.getMonth() + 1, dd = d.getDate(); return d.getFullYear() + "-" + (m < 10 ? "0" : "") + m + "-" + (dd < 10 ? "0" : "") + dd; }
 function sortWaypoints(){
   waypoints.forEach(function(w, i){ w._o = w._o == null ? i : w._o; });
   waypoints.sort(function(a, b){ return a.date < b.date ? -1 : a.date > b.date ? 1 : a._o - b._o; });
@@ -146,6 +147,17 @@ var orderSeq = 0;
 function addWaypoint(lat, lon, name, modeIn, date){ waypoints.push({ lat: lat, lon: lon, name: name, modeIn: modeIn || null, date: date || todayISO(), _o: orderSeq++ }); sortWaypoints(); renderAll(); }
 function removeWaypoint(i){ waypoints.splice(i, 1); sortWaypoints(); renderAll(); }
 function legLine(a, b, mode){ var A = [a.lon, a.lat], B = [b.lon, b.lat]; return mode.curved ? TL.greatCircle(A, B, 48) : [A, B]; }
+function timelineToWaypoints(trips){
+  var wps = [];
+  if (!trips || !trips.length) return wps;
+  var first = trips[0].line[0];
+  wps.push({ lat: first[1], lon: first[0], name: trips[0].fromName || "Start", modeIn: null, date: msToISO(trips[0].start), _o: 0 });
+  trips.forEach(function(t, i){
+    var last = t.line[t.line.length - 1];
+    wps.push({ lat: last[1], lon: last[0], name: t.toName || "Stop " + (i + 2), modeIn: t.mode, date: msToISO(t.end), _o: i + 1 });
+  });
+  return wps;
+}
 function manualTrips(){
   var out = [];
   for (var i = 1; i < waypoints.length; i++){
@@ -184,9 +196,19 @@ function renderList(){
     var row = document.createElement("div"); row.className = "stopRow";
     var modeSel = i > 0 ? '<select class="rowMode" aria-label="Mode of arrival to ' + esc(wp.name) + '">' + Object.keys(MODES).map(function(k){ return '<option value="' + k + '"' + (wp.modeIn === k ? " selected" : "") + ">" + MODES[k].emoji + " " + MODES[k].label + "</option>"; }).join("") + "</select>" : '<span class="hint" style="flex:1.2">Start</span>';
     row.innerHTML = '<span class="idx">' + (i + 1) + '</span><span class="name">' + esc(wp.name) + "<small>" + wp.lat.toFixed(3) + ", " + wp.lon.toFixed(3) + '</small></span><div class="ctl">' + modeSel +
-      '<input type="date" class="rowDate" value="' + esc(wp.date) + '" aria-label="Date at ' + esc(wp.name) + '"><button class="remove" title="Remove stop" aria-label="Remove stop ' + esc(wp.name) + '">&times;</button></div>';
+      '<input type="date" class="rowDate" value="' + esc(wp.date) + '" aria-label="Date at ' + esc(wp.name) + '">' +
+      '<button class="zoomTo" title="Zoom to this place" aria-label="Zoom to ' + esc(wp.name) + '">Zoom</button>' +
+      '<button class="insertAfter" title="Insert a new stop after this one" aria-label="Insert a new stop after ' + esc(wp.name) + '">+ Insert</button>' +
+      '<button class="remove" title="Remove stop" aria-label="Remove stop ' + esc(wp.name) + '">&times;</button></div>';
     var ms = row.querySelector(".rowMode"); if (ms) ms.addEventListener("change", function(){ wp.modeIn = ms.value; renderAll(); });
     row.querySelector(".rowDate").addEventListener("change", function(e){ if (!e.target.value){ e.target.value = wp.date; return; } wp.date = e.target.value; sortWaypoints(); renderAll(); });
+    row.querySelector(".zoomTo").addEventListener("click", function(){ map.easeTo({ center: [wp.lon, wp.lat], zoom: 14, duration: 900 }); });
+    row.querySelector(".insertAfter").addEventListener("click", function(){
+      $("dateIn").value = wp.date; $("placeInput").focus();
+      setStatus("Add the new stop below - it will slot in right after " + wp.name + ".");
+      if (window.innerWidth <= 820){ document.body.classList.add("menuOpen"); $("menuBtn").setAttribute("aria-expanded", "true"); }
+      $("placeInput").scrollIntoView({ block: "center", behavior: "smooth" });
+    });
     row.querySelector(".remove").addEventListener("click", function(){ removeWaypoint(i); });
     list.appendChild(row);
   });
@@ -310,8 +332,8 @@ function startNaming(token){
 
 // ---------------------------------------------------------------- story mode
 var story = null, sm = null, storyReady = null, override = null, storyAttr = "";
-var st = { base: "esri", dark: 55, terrain: true, title: "", india: false };
-var cams = [], doneFeats = [], lastDone = -1, tNow = 0, playing = false, lastTs = 0, recording = null, lastInfo = null;
+var st = { base: "osm", dark: 55, terrain: true, title: "", india: false };
+var cams = [], doneFeats = [], lastDone = -1, tNow = 0, playing = false, lastTs = 0, recording = null, lastInfo = null, speedMul = 1, studioStep = "layout";
 var W = 1080, H = 1920, FONT = '-apple-system, "Segoe UI", Roboto, Helvetica, Arial, sans-serif';
 fillBaseSelect($("spBase"), st.base);
 
@@ -464,12 +486,14 @@ function fmtTime(s){ s = Math.max(0, s); var m = Math.floor(s / 60), r = Math.fl
 function updateTimeUI(){ $("spTime").textContent = fmtTime(tNow) + " / " + fmtTime(story ? story.total : 0); $("spScrub").value = tNow; $("spPlay").textContent = playing ? "Pause" : (story && tNow >= story.total ? "Replay" : "Play"); $("spPlay").setAttribute("aria-pressed", String(playing)); }
 function tick(ts){
   if (!playing) return;
-  var dt = lastTs ? (ts - lastTs) / 1000 : 0; lastTs = ts; tNow += dt;
-  if (tNow >= story.total){ tNow = story.total; playing = false; render(tNow); updateTimeUI(); if (recording) finishRecording(); return; }
-  render(tNow); updateTimeUI(); requestAnimationFrame(tick);
+  var dt = lastTs ? (ts - lastTs) / 1000 * speedMul : 0; lastTs = ts; tNow += dt;
+  if (tNow >= story.total){ tNow = story.total; playing = false; render(tNow); updateTimeUI(); pauseMusic(); if (recording) finishRecording(); return; }
+  render(tNow); updateTimeUI(); if (recording) setProg(tNow / story.total * 100, fmtTime(tNow) + " / " + fmtTime(story.total));
+  if (musicGain && story.total - tNow < 1.5) musicGain.gain.value = Math.max(0, (story.total - tNow) / 1.5) * 0.5;
+  requestAnimationFrame(tick);
 }
-function play(){ if (!story) return; if (tNow >= story.total) tNow = 0; playing = true; lastTs = 0; updateTimeUI(); requestAnimationFrame(tick); }
-function pause(){ playing = false; updateTimeUI(); }
+function play(){ if (!story) return; if (tNow >= story.total) tNow = 0; playing = true; lastTs = 0; updateTimeUI(); requestAnimationFrame(tick); playMusic(); }
+function pause(){ playing = false; updateTimeUI(); pauseMusic(); }
 function whenIdle(m){ return new Promise(function(res){ var done = false; function f(){ if (done) return; done = true; res(); } m.once("idle", f); m.triggerRepaint(); setTimeout(f, 10000); }); }
 function renderFrameCanvas(t){
   var info = seek(t);
@@ -479,6 +503,7 @@ function renderFrameDataURL(t){ return renderFrameCanvas(t).then(function(c){ re
 
 function openStory(){
   var modal = $("storyModal"); modal.hidden = false; $("storyLoading").textContent = "Preparing map\u2026"; $("storyLoading").hidden = false; document.body.classList.add("modalOpen");
+  setStudioStep("layout"); speedMul = 1; $("spSpeed").value = "1"; resetRecordUI();
   $("spStatus").textContent = ""; closeMenu();
   try { history.pushState({ tmStory: 1 }, ""); storyHist = true; } catch (e) { storyHist = false; }
   st.title = $("titleInput").value.trim();
@@ -486,14 +511,37 @@ function openStory(){
     .catch(function(err){ $("storyLoading").textContent = err.message; });
 }
 var storyHist = false, gifCancel = false, gifBusy = false;
-function closeStory(){ if ($("storyModal").hidden) return; pause(); gifCancel = true; if (recording){ try { recording.rec.stop(); } catch (e) {} recording = null; } $("storyModal").hidden = true; document.body.classList.remove("modalOpen"); (source === "timeline" ? $("tlGo") : $("openStoryBtn")).focus(); }
+function closeStory(){ if ($("storyModal").hidden) return; pause(); gifCancel = true; if (recording){ try { recording.rec.stop(); } catch (e) {} recording = null; resetRecordUI(); } $("storyModal").hidden = true; document.body.classList.remove("modalOpen"); (source === "timeline" ? $("tlGo") : $("openStoryBtn")).focus(); }
+function setStudioStep(step){
+  studioStep = step;
+  $("stepLayout").hidden = step !== "layout";
+  $("stepRecord").hidden = step !== "record";
+  $("studioStepLabel").textContent = step === "layout" ? "Step 1 of 2 \u00b7 Layout" : "Step 2 of 2 \u00b7 Record & export";
+}
+function resetRecordUI(){
+  $("recCtlRow").hidden = true; $("exGoRow").hidden = false; $("exGo").disabled = false;
+  $("spProgWrap").hidden = true; $("spRecPause").textContent = "Pause"; $("spRecPause").setAttribute("aria-pressed", "false");
+  $("exFormat").disabled = false; $("spVideoFormat").disabled = false; $("spSpeed").disabled = false; $("spMusic").disabled = false; $("spMusicStart").disabled = false; $("spMusicLoop").disabled = false;
+}
 function backToMap(){ if (storyHist){ storyHist = false; try { history.back(); return; } catch (e) {} } closeStory(); }
 window.addEventListener("popstate", function(){ storyHist = false; closeStory(); });
 $("openStoryBtn").addEventListener("click", function(){ source = "manual"; openStory(); });
 $("storyBtnMap").addEventListener("click", function(){ source = "manual"; openStory(); });
-$("tlGo").addEventListener("click", function(){ source = "timeline"; openStory(); });
+$("tlGo").addEventListener("click", function(){
+  source = "manual";
+  waypoints = timelineToWaypoints(tl.imported);
+  orderSeq = waypoints.length;
+  $("importView").hidden = true; map.resize(); renderAll();
+  if (window.innerWidth <= 820){ document.body.classList.add("menuOpen"); $("menuBtn").setAttribute("aria-expanded", "true"); }
+  $("storyHint").textContent = "Imported " + Math.max(0, waypoints.length - 1) + " trip" + (waypoints.length - 1 === 1 ? "" : "s") + " - review, edit or remove stops below, then open the studio.";
+});
 $("tlSkip").addEventListener("click", function(){ tl.token++; tl.naming = false; updateStoryButton(); setStatus(""); $("tlGo").click(); });
 $("storyBack").addEventListener("click", backToMap);
+$("toRecordBtn").addEventListener("click", function(){ setStudioStep("record"); });
+$("toLayoutBtn").addEventListener("click", function(){ if (recording){ $("spStatus").textContent = "Stop or finish recording before going back to layout."; return; } setStudioStep("layout"); });
+$("spSpeed").addEventListener("change", function(){ speedMul = parseFloat($("spSpeed").value) || 1; });
+$("spRecPause").addEventListener("click", function(){ if (recording && recording.paused) resumeRecording(); else pauseRecording(); });
+$("spRecStop").addEventListener("click", stopRecordingNow);
 function closeMenu(){ document.body.classList.remove("menuOpen"); $("menuBtn").setAttribute("aria-expanded", "false"); }
 $("menuBtn").addEventListener("click", function(){ var o = document.body.classList.toggle("menuOpen"); $("menuBtn").setAttribute("aria-expanded", String(o)); });
 $("backdrop").addEventListener("click", closeMenu);
@@ -505,7 +553,7 @@ document.addEventListener("keydown", function(e){
   }
   if (e.key === "Escape" && !$("storyModal").hidden) backToMap(); if (e.key === " " && !$("storyModal").hidden && e.target.tagName !== "INPUT" && e.target.tagName !== "SELECT" && e.target.tagName !== "BUTTON"){ e.preventDefault(); playing ? pause() : play(); } });
 $("spPlay").addEventListener("click", function(){ playing ? pause() : play(); });
-$("spRestart").addEventListener("click", function(){ pause(); tNow = 0; render(0); updateTimeUI(); });
+$("spRestart").addEventListener("click", function(){ pause(); tNow = 0; render(0); updateTimeUI(); seekMusicToStart(); });
 $("spScrub").addEventListener("input", function(e){ var v = parseFloat(e.target.value); pause(); tNow = isNaN(v) ? 0 : v; if (story) render(tNow); updateTimeUI(); });
 $("spBase").addEventListener("change", function(e){ st.base = e.target.value; storyAttr = ""; applyStoryLook(); if (story) render(tNow); });
 $("spDark").addEventListener("input", function(e){ st.dark = +e.target.value; applyStoryLook(); if (story) render(tNow); });
@@ -547,6 +595,57 @@ $("spVideoFormat").addEventListener("change", function(){
   var sel = $("spVideoFormat");
   if (sel.options[sel.selectedIndex].disabled){ $("spStatus").textContent = "This browser can't record that format - pick the other one."; }
 });
+var MUSIC_TRACKS = [
+  { id: "none", label: "No music" },
+  { id: "our-story-begins", file: "assets/music/Our Story Begins.mp3", label: "Our Story Begins \u2013 epic, uplifting (1:25)" },
+  { id: "heroic-age", file: "assets/music/Heroic Age.mp3", label: "Heroic Age \u2013 epic, driving (1:37)" },
+  { id: "adding-the-sun", file: "assets/music/Adding the Sun.mp3", label: "Adding the Sun \u2013 calming, uplifting (2:56)" },
+  { id: "morning", file: "assets/music/Morning.mp3", label: "Morning \u2013 calming, relaxed (2:33)" }
+];
+var MUSIC_CREDIT = "by Kevin MacLeod, licensed under Creative Commons: By Attribution 4.0 (creativecommons.org/licenses/by/4.0/)";
+(function fillMusicSelect(){ var sel = $("spMusic"); MUSIC_TRACKS.forEach(function(t){ var o = document.createElement("option"); o.value = t.id; o.textContent = t.label; sel.appendChild(o); }); })();
+function currentMusic(){ var id = $("spMusic").value; for (var i = 0; i < MUSIC_TRACKS.length; i++) if (MUSIC_TRACKS[i].id === id) return MUSIC_TRACKS[i]; return MUSIC_TRACKS[0]; }
+function fmtMin(s){ s = Math.max(0, Math.round(s)); return Math.floor(s / 60) + ":" + (s % 60 < 10 ? "0" : "") + (s % 60); }
+function onMusicChange(){
+  var t = currentMusic(), a = $("musicPlayer");
+  pauseMusic();
+  $("spMusicTrim").hidden = !t.file;
+  if (!t.file){ a.removeAttribute("src"); $("spMusicHint").textContent = ""; return; }
+  $("spMusicHint").textContent = '"' + t.label.split(" \u2013")[0] + '" ' + MUSIC_CREDIT;
+  a.src = t.file; $("spMusicStart").value = 0; $("spMusicStartV").textContent = "0:00";
+  a.addEventListener("loadedmetadata", function onLM(){
+    a.removeEventListener("loadedmetadata", onLM);
+    $("spMusicStart").max = Math.max(0, Math.floor(a.duration - 1));
+  });
+}
+$("spMusic").addEventListener("change", onMusicChange);
+$("spMusicStart").addEventListener("input", function(){ $("spMusicStartV").textContent = fmtMin($("spMusicStart").value); });
+$("spMusicStart").addEventListener("change", function(){ if (!playing) seekMusicToStart(); });
+$("musicPlayer").addEventListener("timeupdate", function(){
+  var a = $("musicPlayer");
+  if ($("spMusicLoop").checked && a.duration && a.currentTime >= a.duration - 0.15) a.currentTime = +$("spMusicStart").value || 0;
+});
+onMusicChange();
+var audioCtx = null, musicSrcNode = null, musicGain = null, musicDest = null;
+function ensureAudioGraph(){
+  if (audioCtx) return;
+  var AC = window.AudioContext || window.webkitAudioContext; if (!AC) return;
+  try {
+    audioCtx = new AC();
+    musicSrcNode = audioCtx.createMediaElementSource($("musicPlayer"));
+    musicGain = audioCtx.createGain(); musicGain.gain.value = 0.5;
+    musicDest = audioCtx.createMediaStreamDestination();
+    musicSrcNode.connect(musicGain); musicGain.connect(audioCtx.destination); musicGain.connect(musicDest);
+  } catch (e) { audioCtx = null; }
+}
+function playMusic(){
+  var t = currentMusic(); if (!t.file) return;
+  ensureAudioGraph(); if (audioCtx && audioCtx.state === "suspended") audioCtx.resume().catch(function(){});
+  if (musicGain) musicGain.gain.value = 0.5;
+  $("musicPlayer").play().catch(function(){});
+}
+function pauseMusic(){ $("musicPlayer").pause(); }
+function seekMusicToStart(){ var a = $("musicPlayer"); if (a.src) a.currentTime = +$("spMusicStart").value || 0; }
 function startRecording(){
   if (!story) return;
   if (recording){ $("spStatus").textContent = "Already recording."; return; }
@@ -556,17 +655,41 @@ function startRecording(){
     if (!mime){ $("spStatus").textContent = "This browser can't record video. Use the MP4 script instead."; return; }
     fellBack = wantFmt.toUpperCase() + " isn't supported here - recording " + other.toUpperCase() + " instead. ";
   }
-  var stream = $("storyCanvas").captureStream(30), chunks = [];
+  var videoStream = $("storyCanvas").captureStream(30), stream = videoStream, chunks = [];
+  var musicTrack = currentMusic();
+  if (musicTrack.file){
+    ensureAudioGraph();
+    if (audioCtx && musicDest){
+      stream = new MediaStream();
+      videoStream.getVideoTracks().forEach(function(tr){ stream.addTrack(tr); });
+      musicDest.stream.getAudioTracks().forEach(function(tr){ stream.addTrack(tr); });
+    }
+  }
   var rec = new MediaRecorder(stream, mime ? { mimeType: mime, videoBitsPerSecond: 12000000 } : { videoBitsPerSecond: 12000000 });
   rec.ondataavailable = function(e){ if (e.data && e.data.size) chunks.push(e.data); };
   rec.onstop = function(){
     var type = rec.mimeType || mime || "video/webm", ext = /mp4/.test(type) ? "mp4" : "webm", blob = new Blob(chunks, { type: type }), a = document.createElement("a");
     a.href = URL.createObjectURL(blob); a.download = "traweller-story." + ext; a.click(); setTimeout(function(){ URL.revokeObjectURL(a.href); }, 4000);
-    $("spStatus").textContent = "Saved traweller-story." + ext + (ext === "webm" ? " (WebM - use the MP4 script for MP4)." : "."); $("exGo").disabled = false;
+    $("spStatus").textContent = "Saved traweller-story." + ext + (ext === "webm" ? " (WebM - use the MP4 script for MP4)." : "."); resetRecordUI();
   };
-  recording = { rec: rec }; $("exGo").disabled = true; $("spStatus").textContent = fellBack + "Recording in real time - keep this tab visible until it finishes.";
-  pause(); tNow = 0; render(0); rec.start(); play();
+  recording = { rec: rec, paused: false }; $("exGoRow").hidden = true; $("recCtlRow").hidden = false; $("spRecPause").textContent = "Pause"; $("spRecPause").setAttribute("aria-pressed", "false");
+  $("exFormat").disabled = true; $("spVideoFormat").disabled = true; $("spSpeed").disabled = true; $("spMusic").disabled = true; $("spMusicStart").disabled = true; $("spMusicLoop").disabled = true;
+  $("spProgWrap").hidden = false; setProg(0, "0:00 / " + fmtTime(story.total));
+  $("spStatus").textContent = fellBack + "Recording in real time - keep this tab visible until it finishes.";
+  pause(); tNow = 0; render(0); seekMusicToStart(); rec.start(); play();
 }
+function pauseRecording(){
+  if (!recording || recording.paused) return;
+  pause(); try { if (recording.rec.state === "recording") recording.rec.pause(); } catch (e) {}
+  recording.paused = true; $("spRecPause").textContent = "Resume"; $("spRecPause").setAttribute("aria-pressed", "true"); $("spStatus").textContent = "Paused.";
+}
+function resumeRecording(){
+  if (!recording || !recording.paused) return;
+  try { if (recording.rec.state === "paused") recording.rec.resume(); } catch (e) {}
+  recording.paused = false; $("spRecPause").textContent = "Pause"; $("spRecPause").setAttribute("aria-pressed", "false"); $("spStatus").textContent = "Recording in real time - keep this tab visible until it finishes.";
+  play();
+}
+function stopRecordingNow(){ if (!recording) return; pause(); finishRecording(); }
 function dl(blob, name){ var a = document.createElement("a"); a.href = URL.createObjectURL(blob); a.download = name; a.click(); setTimeout(function(){ URL.revokeObjectURL(a.href); }, 4000); }
 function setProg(p, txt){ $("spProg").value = p; $("spProgTxt").textContent = txt || (Math.round(p) + "%"); }
 function gifUi(busy){ gifBusy = busy; $("exGo").disabled = busy || !!recording; $("spGifCancel").hidden = !busy; $("spProgWrap").hidden = !busy; }
@@ -626,7 +749,7 @@ $("frameInput").addEventListener("change", function(e){
 $("removeFrameBtn").addEventListener("click", function(){ frameOverlay.removeAttribute("src"); $("framePreviewRow").style.display = "none"; $("frameInput").value = ""; if (story && !playing) render(tNow); });
 
 // ---------------------------------------------------------------- text overlays + TraWeller Map brand text (drawn into every frame)
-var BRAND_TEXT = "TraWeller Map <3 (labs.geominds.in/traweller)";
+var BRAND_TEXT = "TraWeller Map \u2764\uFE0F (labs.geominds.in/traweller)";
 var FONTS = {
   sans: { label: "Sans", css: FONT }, serif: { label: "Serif", css: 'Georgia, "Times New Roman", serif' }, mono: { label: "Mono", css: 'ui-monospace, "SF Mono", Menlo, Consolas, monospace' },
   display: { label: "Display", css: 'Impact, "Arial Black", sans-serif' }, script: { label: "Script", css: '"Brush Script MT", "Snell Roundhand", "Segoe Script", cursive' }
@@ -657,7 +780,7 @@ function redrawNow(){ if (story && !playing) render(tNow); else updateGuide(); }
 function renderTxList(){
   var ul = $("txList"); ul.innerHTML = "";
   allItems().forEach(function(o){
-    var li = document.createElement("li"), label = o.locked ? "TraWeller Map brand text (always on)" : (String(o.text).split("\n")[0] || "(empty text)");
+    var li = document.createElement("li"), label = o.locked ? "TraWeller Map brand text" : (String(o.text).split("\n")[0] || "(empty text)");
     if (!o.locked){ var cb = document.createElement("input"); cb.type = "checkbox"; cb.checked = o.on; cb.setAttribute("aria-label", "Show text: " + label); cb.style.width = "auto"; cb.addEventListener("change", function(){ o.on = cb.checked; if (!o.on && selId === o.id) selectItem(null); redrawNow(); }); li.appendChild(cb); }
     var b = document.createElement("button"); b.type = "button"; b.textContent = label; b.className = o.id === selId ? "on" : ""; b.addEventListener("click", function(){ selectItem(o.id); }); li.appendChild(b);
     ul.appendChild(li);
@@ -668,7 +791,7 @@ function syncEditor(){
   $("txText").value = o.text; $("txText").disabled = !!o.locked; $("txFont").value = o.font; $("txColor").value = o.color; $("txSize").value = o.size; $("txSizeV").textContent = o.size + " px";
   [["txB", "bold"], ["txI", "italic"], ["txU", "underline"]].forEach(function(p){ $(p[0]).setAttribute("aria-pressed", String(!!o[p[1]])); $(p[0]).classList.toggle("active", !!o[p[1]]); });
   $("txX").value = Math.round(o.x * 100); $("txY").value = Math.round(o.y * 100); $("txDel").hidden = !!o.locked;
-  $("txHint").textContent = o.locked ? "Locked text (always on). You can change font, size, colour and position." : "Tip: drag the text on the preview to move it.";
+  $("txHint").textContent = o.locked ? "Locked text. You can change font, size, colour and position." : "Tip: drag the text on the preview to move it.";
 }
 function selectItem(id){ selId = id; renderTxList(); syncEditor(); updateGuide(); }
 function edit(fn){ var o = selId && itemById(selId); if (!o) return; fn(o); redrawNow(); }

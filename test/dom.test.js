@@ -85,6 +85,11 @@ const wait = ms => new Promise(r => setTimeout(r, ms));
   $("openStoryBtn").click(); await wait(100);
   ok(!$("storyModal").hidden, "studio opens from manual");
   ok(w.TM.duration() > 5, "manual story duration ok");
+  ok(!$("stepLayout").hidden && $("stepRecord").hidden, "studio opens on layout step");
+  $("toRecordBtn").click();
+  ok($("stepLayout").hidden && !$("stepRecord").hidden && /Record/.test($("studioStepLabel").textContent), "Next moves to record step");
+  $("toLayoutBtn").click();
+  ok(!$("stepLayout").hidden && $("stepRecord").hidden, "Back returns to layout step");
   $("storyBack").click(); await wait(80); ok($("storyModal").hidden, "back from studio");
   $("clearBtn").click();
   ok($("openStoryBtn").disabled, "Next disabled after clear");
@@ -104,6 +109,9 @@ const wait = ms => new Promise(r => setTimeout(r, ms));
 
   // studio
   $("tlGo").click(); await wait(150);
+  ok($("importView").hidden && $("waypointList").children.length > 50 && /Imported/.test($("storyHint").textContent), "import hands off to editable waypoint list");
+  ok(!!w.document.querySelector("#waypointList .zoomTo") && !!w.document.querySelector("#waypointList .insertAfter"), "each imported row has zoom + insert actions");
+  $("openStoryBtn").click(); await wait(150);
   ok(!$("storyModal").hidden && $("storyLoading").hidden, "studio open and ready");
   const dur = w.TM.duration(); ok(dur > 20, "story duration " + dur.toFixed(1) + "s");
   ok(calls.jump > 0 && calls.setData["s-done"] !== undefined, "map seeked at open");
@@ -121,9 +129,9 @@ const wait = ms => new Promise(r => setTimeout(r, ms));
   ok(calls.setData.india && calls.setData.india.features && calls.layout.some(c => c[0] === "india-line" && c[2] === "visible"), "India boundary drawn in studio");
 
   // text overlays + brand
-  ok(w.document.querySelectorAll("#txList li").length === 1 && /always on/.test($("txList").textContent), "brand text listed, locked, always on");
+  ok(w.document.querySelectorAll("#txList li").length === 1 && /TraWeller Map brand text/.test($("txList").textContent), "brand text listed, locked, labelled");
   w.document.querySelector("#txList li button").click();
-  ok(!$("txEditor").hidden && $("txText").disabled && $("txText").value === "TraWeller Map <3 (labs.geominds.in/traweller)" && $("txDel").hidden, "brand text: not editable, not deletable");
+  ok(!$("txEditor").hidden && $("txText").disabled && $("txText").value === "TraWeller Map \u2764\uFE0F (labs.geominds.in/traweller)" && $("txDel").hidden, "brand text: not editable, not deletable");
   $("txSize").value = 50; $("txSize").dispatchEvent(new w.Event("input")); $("txColor").value = "#ffcc00"; $("txColor").dispatchEvent(new w.Event("input")); $("txFont").value = "serif"; $("txFont").dispatchEvent(new w.Event("change"));
   $("txU").click(); ok($("txU").getAttribute("aria-pressed") === "true", "brand style options work");
   $("txAdd").click(); ok(w.document.querySelectorAll("#txList li").length === 2 && $("txText").value === "Your text", "add text");
@@ -143,6 +151,9 @@ const wait = ms => new Promise(r => setTimeout(r, ms));
   // static image export
   let pngBlob = null; w.HTMLCanvasElement.prototype.toBlob = function(cbk){ cbk(new w.Blob(["PNG"], { type: "image/png" })); };
   const origC = w.URL.createObjectURL; w.URL.revokeObjectURL = () => {}; w.URL.createObjectURL = b => { if (b.type === "image/png") pngBlob = b; return "blob:x"; };
+  $("toRecordBtn").click();
+  ok($("spSpeed").options.length === 5 && $("spSpeed").value === "1", "speed dropdown present, defaults to 1x");
+  $("spSpeed").value = "2"; $("spSpeed").dispatchEvent(new w.Event("change")); ok($("spSpeed").value === "2", "speed dropdown selectable");
   $("exFormat").value = "image"; $("exFormat").dispatchEvent(new w.Event("change")); ok(!$("optImg").hidden && $("optGif").hidden && /PNG/.test($("exGo").textContent), "image format shows image options");
   $("imgWhich").value = "final"; $("exGo").click(); await wait(100); ok(pngBlob && /traweller-map\.png/.test($("spStatus").textContent), "PNG exported");
 
@@ -157,13 +168,13 @@ const wait = ms => new Promise(r => setTimeout(r, ms));
   ok(!$("storyModal").hidden, "studio open before Esc");
   ok(/Back to editor/.test($("storyBack").textContent), "visible Back to editor button present");
   w.document.dispatchEvent(new w.KeyboardEvent("keydown", { key: "Escape" })); await wait(100); ok($("storyModal").hidden, "Escape closes studio (via history back)");
-  $("tlGo").click(); await wait(300); ok(!$("storyModal").hidden, "reopen studio");
+  $("tlGo").click(); await wait(300); $("openStoryBtn").click(); await wait(150); ok(!$("storyModal").hidden, "reopen studio");
   $("storyBack").click(); await wait(100); ok($("storyModal").hidden, "Back button closes studio");
-  $("tlGo").click(); await wait(300); w.dispatchEvent(new w.PopStateEvent("popstate")); await wait(50); ok($("storyModal").hidden, "browser/phone back gesture closes studio");
+  $("tlGo").click(); await wait(300); $("openStoryBtn").click(); await wait(150); w.dispatchEvent(new w.PopStateEvent("popstate")); await wait(50); ok($("storyModal").hidden, "browser/phone back gesture closes studio");
   $("changeSrc") && $("startManual").click(); $("menuBtn").click(); ok(w.document.body.classList.contains("menuOpen") && $("menuBtn").getAttribute("aria-expanded") === "true", "mobile menu opens"); $("backdrop").click(); ok(!w.document.body.classList.contains("menuOpen"), "backdrop closes menu");
   // GIF export (with text overlays)
   let gifBlob = null; w.URL.createObjectURL = b => { if (b.type === "image/gif") gifBlob = b; return "blob:x"; };
-  $("tlGo").click(); await wait(300); $("exFormat").value = "gif"; $("exFormat").dispatchEvent(new w.Event("change")); $("spGifSize").value = "270"; $("spGifSpeed").value = "4"; $("exGo").click();
+  $("tlGo").click(); await wait(300); $("openStoryBtn").click(); await wait(150); $("toRecordBtn").click(); $("exFormat").value = "gif"; $("exFormat").dispatchEvent(new w.Event("change")); $("spGifSize").value = "270"; $("spGifSpeed").value = "4"; $("exGo").click();
   for (let i = 0; i < 400 && !gifBlob; i++) await wait(50);
   ok(gifBlob && gifBlob.size > 500, "GIF exported (" + (gifBlob && gifBlob.size) + " bytes)");
   const gb = Buffer.from(await new Promise(r => { const fr = new w.FileReader(); fr.onload = () => r(Buffer.from(fr.result)); fr.readAsArrayBuffer(gifBlob); }));

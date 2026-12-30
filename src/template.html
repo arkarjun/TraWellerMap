@@ -32,7 +32,7 @@
   .startCards{display:grid; grid-template-columns:1fr 1fr; gap:12px;} .startCard{text-align:left; padding:16px; border:2px solid var(--border); border-radius:12px; display:flex; flex-direction:column; gap:6px; font-size:14px; min-height:120px; background:#fff;}
   .startCard strong{font-size:16px;} .startCard span{font-weight:400; color:var(--muted); font-size:13px; line-height:1.4;} .startCard:hover:not(:disabled){border-color:var(--accent); background:#f4f8ff;}
   .stopRow{display:grid; grid-template-columns:22px 1fr; gap:6px 8px; padding:8px 0; border-bottom:1px solid var(--border); align-items:center;}
-  .stopRow .ctl{grid-column:2; display:flex; gap:6px; align-items:center;} .stopRow .ctl select{flex:1.2;} .stopRow .ctl input{flex:1;}
+  .stopRow .ctl{grid-column:2; display:flex; gap:6px; align-items:center; flex-wrap:wrap;} .stopRow .ctl select{flex:1.2; min-width:110px;} .stopRow .ctl input{flex:1; min-width:120px;} .stopRow .ctl button.zoomTo, .stopRow .ctl button.insertAfter{padding:4px 8px; font-size:11.5px;}
   .stopRow .idx{width:20px; height:20px; border-radius:50%; background:var(--accent); color:#fff; font-size:11px; font-weight:700; display:flex; align-items:center; justify-content:center;} .stopRow .name{font-size:13px;} .stopRow .name small{display:block; color:var(--muted); font-size:11px;} .stopRow button.remove{border:none; background:none; color:var(--muted); font-size:18px; padding:0 6px;}
   .sec{border:1px solid #2a3242; border-radius:10px; padding:8px 10px;} .sec > summary{cursor:pointer; font-weight:700; font-size:13px; color:#c9cfdb;} .sec[open] > summary{margin-bottom:8px;}
   .sec > *:not(summary){margin-top:8px;} .storyPanel input[type=text], .storyPanel input[type=number], .storyPanel textarea{background:#161b26; border:1px solid #2a3242; color:#e8ebf2; border-radius:7px; padding:7px 8px; font-size:13px; width:100%; font-family:inherit;}
@@ -119,7 +119,7 @@
     .storyBody{flex-direction:column; gap:10px; padding:10px; justify-content:flex-start;}
     .storyStage{flex:1; min-height:0; height:auto; max-width:100%; max-height:100%; aspect-ratio:9/16; align-self:center;}
     .storyPanel{width:100%; max-height:38dvh; flex-shrink:0; padding-bottom:env(safe-area-inset-bottom);}
-    #storyBack{flex:1; text-align:center;} .storyBar span{display:none;}
+    #storyBack{flex:1; text-align:center;} .storyBar > span:not(#studioStepLabel){display:none;}
   }
 </style>
 </head>
@@ -160,7 +160,7 @@
     <span class="hint">Studio has its own style, darkness and overlay options.</span>
   </div>
 
-  <div class="attribution">TraWeller Map &middot; engine <a href="https://maplibre.org/" target="_blank" rel="noopener">MapLibre GL JS</a> &middot; geocoding via <a href="https://nominatim.org/" target="_blank" rel="noopener">Nominatim</a>.</div>
+  <div class="attribution">Powered by TraWeller Map ❤️ &middot; Proudly <a href="https://github.com/arkarjun/TraWellerMap" target="_blank" rel="noopener">Open Sourced</a><br>engine <a href="https://maplibre.org/" target="_blank" rel="noopener">MapLibre GL JS</a> &middot; geocoding via <a href="https://nominatim.org/" target="_blank" rel="noopener">Nominatim</a>.</div>
 </div>
 
 <div id="mapWrap">
@@ -188,8 +188,9 @@
       <button id="tlClear" type="button">Clear imported trips</button>
     </div>
     <div id="impStatus" role="status" aria-live="polite" class="hint"></div>
-    <div class="row"><button id="impBack" type="button">&#8592; Change source</button><button class="primary" id="tlGo" type="button" disabled>Next: Studio &#8594;</button></div>
+    <div class="row"><button id="impBack" type="button">&#8592; Change source</button><button class="primary" id="tlGo" type="button" disabled>Next: Review trips &#8594;</button></div>
     <button id="tlSkip" type="button" hidden>Skip place naming and continue</button>
+    <div class="attribution">Powered by TraWeller Map ❤️ &middot; Proudly <a href="https://github.com/arkarjun/TraWellerMap" target="_blank" rel="noopener">Open Sourced</a></div>
   </div>
 </div>
 
@@ -205,7 +206,7 @@
 </div>
 
 <div id="storyModal" role="dialog" aria-modal="true" aria-label="TraWeller Map studio" hidden>
-  <div class="storyBar"><button id="storyBack" type="button" aria-label="Back to editor">&#8592; Back to editor</button><span>TraWeller Map studio (9:16)</span></div>
+  <div class="storyBar"><button id="storyBack" type="button" aria-label="Back to editor">&#8592; Back to editor</button><span>TraWeller Map studio (9:16)</span><span id="studioStepLabel"></span></div>
   <div class="storyBody">
   <div class="storyStage" id="storyStage">
     <canvas id="storyCanvas" width="1080" height="1920" role="img" aria-label="Animated travel story preview"></canvas>
@@ -216,6 +217,7 @@
     <div class="row"><button class="primary" id="spPlay" type="button" aria-pressed="false">Play</button><button id="spRestart" type="button">Restart</button><span id="spTime">0:00 / 0:00</span></div>
     <input type="range" id="spScrub" min="0" max="100" step="0.01" value="0" aria-label="Timeline position">
 
+    <div id="stepLayout">
     <details class="sec"><summary>Look &amp; overlays</summary>
       <label for="spBase">Base map</label><select id="spBase"></select>
       <label for="spDark">Darkness</label><input type="range" id="spDark" min="0" max="90" value="55">
@@ -243,20 +245,36 @@
       </div>
     </details>
 
-    <details class="sec" open><summary>Export</summary>
+    <div class="row"><button class="primary" id="toRecordBtn" type="button">Next: Record &amp; export &rarr;</button></div>
+    </div>
+
+    <div id="stepRecord" hidden>
+    <div class="row"><button id="toLayoutBtn" type="button">&#8592; Back to layout</button></div>
+    <details class="sec" open><summary>Record &amp; export</summary>
       <label for="exFormat">Format</label>
       <select id="exFormat"><option value="video">Video (recorded in this browser)</option><option value="gif">Animated GIF</option><option value="image">Static image (PNG)</option></select>
       <div id="optVideo" hidden><label for="spVideoFormat">Video format</label><select id="spVideoFormat"><option value="mp4">MP4 (recommended - plays everywhere)</option><option value="webm">WebM (smaller file)</option></select>
-      <p class="hint" id="spVideoFormatHint"></p></div>
+      <p class="hint" id="spVideoFormatHint"></p>
+      <label for="spSpeed">Playback &amp; export speed</label><select id="spSpeed"><option value="1" selected>1&times;</option><option value="1.25">1.25&times;</option><option value="1.5">1.5&times;</option><option value="2">2&times;</option><option value="2.5">2.5&times;</option></select>
+      <label for="spMusic">Background music</label><select id="spMusic"></select>
+      <p class="hint" id="spMusicHint"></p>
+      <div id="spMusicTrim" hidden>
+        <label for="spMusicStart">Start the song at <span id="spMusicStartV">0:00</span></label>
+        <input type="range" id="spMusicStart" min="0" max="0" step="1" value="0">
+        <div class="chk"><input type="checkbox" id="spMusicLoop" checked><label for="spMusicLoop">Loop the song to fill the whole video</label></div>
+      </div>
+      <audio id="musicPlayer" preload="metadata"></audio></div>
       <div id="optGif" hidden><div class="row"><div><label for="spGifSize">GIF size</label><select id="spGifSize"><option value="270">Small 270&times;480</option><option value="360" selected>Medium 360&times;640</option><option value="540">Large 540&times;960</option></select></div>
       <div><label for="spGifSpeed">GIF speed</label><select id="spGifSpeed"><option value="auto" selected>Auto (&le;40 s)</option><option value="1">1&times;</option><option value="2">2&times;</option><option value="4">4&times;</option></select></div></div></div>
       <div id="optImg" hidden><label for="imgWhich">Image of</label><select id="imgWhich"><option value="now">Current preview frame</option><option value="final">Final overview of all routes</option><option value="card">Summary card</option></select></div>
-      <div class="row"><button class="primary" id="exGo" type="button">Export</button><button id="spGifCancel" type="button" hidden>Cancel</button></div>
+      <div class="row" id="exGoRow"><button class="primary" id="exGo" type="button">Export</button><button id="spGifCancel" type="button" hidden>Cancel</button></div>
+      <div class="row" id="recCtlRow" hidden><button id="spRecPause" type="button" aria-pressed="false">Pause</button><button id="spRecStop" type="button">Stop</button></div>
       <div id="spProgWrap" hidden><progress id="spProg" max="100" value="0"></progress><span id="spProgTxt">0%</span></div>
       <button id="spJson" type="button">Download story data (.json) for the MP4 script</button>
       <p class="hint" id="exHint">Video records in real time in the format picked above - keep the tab visible. For a guaranteed 1080&times;1920 MP4 regardless of browser, download the story data and run <code>export-video.mjs</code>.</p>
       <div id="spStatus" role="status" aria-live="polite"></div>
     </details>
+    </div>
   </div>
   </div>
 </div>
