@@ -765,7 +765,7 @@ $("frameInput").addEventListener("change", function(e){
 $("removeFrameBtn").addEventListener("click", function(){ frameOverlay.removeAttribute("src"); $("framePreviewRow").style.display = "none"; $("frameInput").value = ""; if (story && !playing) render(tNow); });
 
 // ---------------------------------------------------------------- text overlays + TraWeller Map brand text (drawn into every frame)
-var BRAND_TEXT = "TraWeller Map \u2764\uFE0F (labs.geominds.in/traweller)";
+var BRAND_TEXT = "TraWeller Map \u2764\uFE0F (labs.geominds.in/TraWellerMap)";
 var FONTS = {
   sans: { label: "Sans", css: FONT }, serif: { label: "Serif", css: 'Georgia, "Times New Roman", serif' }, mono: { label: "Mono", css: 'ui-monospace, "SF Mono", Menlo, Consolas, monospace' },
   display: { label: "Display", css: 'Impact, "Arial Black", sans-serif' }, script: { label: "Script", css: '"Brush Script MT", "Snell Roundhand", "Segoe Script", cursive' }

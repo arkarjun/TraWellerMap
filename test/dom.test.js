@@ -131,7 +131,7 @@ const wait = ms => new Promise(r => setTimeout(r, ms));
   // text overlays + brand
   ok(w.document.querySelectorAll("#txList li").length === 1 && /TraWeller Map brand text/.test($("txList").textContent), "brand text listed, locked, labelled");
   w.document.querySelector("#txList li button").click();
-  ok(!$("txEditor").hidden && $("txText").disabled && $("txText").value === "TraWeller Map \u2764\uFE0F (labs.geominds.in/traweller)" && $("txDel").hidden, "brand text: not editable, not deletable");
+  ok(!$("txEditor").hidden && $("txText").disabled && $("txText").value === "TraWeller Map \u2764\uFE0F (labs.geominds.in/TraWellerMap)" && $("txDel").hidden, "brand text: not editable, not deletable");
   $("txSize").value = 50; $("txSize").dispatchEvent(new w.Event("input")); $("txColor").value = "#ffcc00"; $("txColor").dispatchEvent(new w.Event("input")); $("txFont").value = "serif"; $("txFont").dispatchEvent(new w.Event("change"));
   $("txU").click(); ok($("txU").getAttribute("aria-pressed") === "true", "brand style options work");
   $("txAdd").click(); ok(w.document.querySelectorAll("#txList li").length === 2 && $("txText").value === "Your text", "add text");
