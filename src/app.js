@@ -2,6 +2,12 @@
 (function(){
 "use strict";
 var TL = window.TMLogic, MODES = TL.MODES;
+var MODE_ICONS = {};
+Object.keys(MODES).forEach(function(k){ var img = new Image(); img.src = MODES[k].icon; MODE_ICONS[k] = img; });
+function drawModeIcon(x, mode, cx, cy, size){
+  var img = MODE_ICONS[mode]; if (!img || !img.complete || !img.naturalWidth) return;
+  x.drawImage(img, cx - size / 2, cy - size / 2, size, size);
+}
 function $(id){ return document.getElementById(id); }
 function esc(s){ return String(s == null ? "" : s).replace(/[&<>"']/g, function(c){ return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]; }); }
 function sleep(ms){ return new Promise(function(r){ setTimeout(r, ms); }); }
@@ -169,7 +175,7 @@ function manualTrips(){
   return out;
 }
 function pinEl(i, name){ var el = document.createElement("div"); el.className = "stopPin"; el.innerHTML = '<span class="dot">' + (i + 1) + '</span><span class="placeLabel">' + esc(name) + "</span>"; return el; }
-function iconEl(emoji){ var el = document.createElement("div"); el.className = "planeMarker"; el.textContent = emoji; return el; }
+function iconEl(mode){ var el = document.createElement("img"); el.className = "modeMarker"; el.src = mode.icon; el.alt = mode.label; return el; }
 function renderAll(){
   markers.forEach(function(m){ m.remove(); }); markers = [];
   var feats = [], pts = [];
@@ -181,7 +187,7 @@ function renderAll(){
     var a = waypoints[i - 1], b = waypoints[i], mode = MODES[b.modeIn] || MODES.car, line = legLine(a, b, mode);
     feats.push({ type: "Feature", properties: { color: mode.color, dash: mode.dash }, geometry: { type: "LineString", coordinates: line } });
     var mid = line.length === 2 ? [(line[0][0] + line[1][0]) / 2, (line[0][1] + line[1][1]) / 2] : line[Math.floor(line.length / 2)];
-    markers.push(new maplibregl.Marker({ element: iconEl(mode.emoji), anchor: "center" }).setLngLat(mid).addTo(map));
+    markers.push(new maplibregl.Marker({ element: iconEl(mode), anchor: "center" }).setLngLat(mid).addTo(map));
   }
   whenReady(function(){ map.getSource("legs").setData({ type: "FeatureCollection", features: feats }); });
   renderList(); renderLegend(); updateStoryButton();
@@ -196,11 +202,15 @@ function renderList(){
   waypoints.forEach(function(wp, i){
     var row = document.createElement("div"); row.className = "stopRow";
     var modeSel = i > 0 ? '<select class="rowMode" aria-label="Mode of arrival to ' + esc(wp.name) + '">' + Object.keys(MODES).map(function(k){ return '<option value="' + k + '"' + (wp.modeIn === k ? " selected" : "") + ">" + MODES[k].emoji + " " + MODES[k].label + "</option>"; }).join("") + "</select>" : '<span class="hint" style="flex:1.2">Start</span>';
-    row.innerHTML = '<span class="idx">' + (i + 1) + '</span><span class="name">' + esc(wp.name) + "<small>" + wp.lat.toFixed(3) + ", " + wp.lon.toFixed(3) + '</small></span><div class="ctl">' + modeSel +
+    row.innerHTML = '<span class="idx">' + (i + 1) + '</span><span class="name"><input type="text" class="rowNameInput" value="' + esc(wp.name) + '" aria-label="Place name for stop ' + (i + 1) + '"><small>' + wp.lat.toFixed(3) + ", " + wp.lon.toFixed(3) + '</small></span><div class="ctl">' + modeSel +
       '<input type="date" class="rowDate" value="' + esc(wp.date) + '" aria-label="Date at ' + esc(wp.name) + '">' +
       '<button class="zoomTo" title="Zoom to this place" aria-label="Zoom to ' + esc(wp.name) + '">Zoom</button>' +
       '<button class="insertAfter" title="Insert a new stop after this one" aria-label="Insert a new stop after ' + esc(wp.name) + '">+ Insert</button>' +
       '<button class="remove" title="Remove stop" aria-label="Remove stop ' + esc(wp.name) + '">&times;</button></div>';
+    row.querySelector(".rowNameInput").addEventListener("change", function(e){
+      var v = e.target.value.trim(); if (!v){ e.target.value = wp.name; return; }
+      wp.name = v; renderAll();
+    });
     var ms = row.querySelector(".rowMode"); if (ms) ms.addEventListener("change", function(){ wp.modeIn = ms.value; renderAll(); });
     row.querySelector(".rowDate").addEventListener("change", function(e){ if (!e.target.value){ e.target.value = wp.date; return; } wp.date = e.target.value; sortWaypoints(); renderAll(); });
     row.querySelector(".zoomTo").addEventListener("click", function(){ map.easeTo({ center: [wp.lon, wp.lat], zoom: 14, duration: 900 }); });
@@ -218,7 +228,7 @@ function renderLegend(){
   var used = {}; waypoints.forEach(function(w, i){ if (i > 0 && w.modeIn) used[w.modeIn] = 1; });
   var el = $("legend"), keys = Object.keys(used);
   if (!keys.length){ el.innerHTML = '<span class="hint">Add a second stop to see the legend.</span>'; return; }
-  el.innerHTML = keys.map(function(k){ var m = MODES[k]; return '<div class="legendRow"><span class="swatch" style="background:' + m.color + '"></span>' + m.emoji + " " + m.label + "</div>"; }).join("");
+  el.innerHTML = keys.map(function(k){ var m = MODES[k]; return '<div class="legendRow"><span class="swatch" style="background:' + m.color + '"></span><img src="' + m.icon + '" alt="" width="18" height="18">' + m.label + "</div>"; }).join("");
 }
 function parseCoord(txt){ var m = txt.match(/^\s*(-?\d+(\.\d+)?)\s*[,\s]\s*(-?\d+(\.\d+)?)\s*$/); if (!m) return null; var la = +m[1], lo = +m[3]; return (Math.abs(la) <= 90 && Math.abs(lo) <= 180) ? { lat: la, lon: lo } : null; }
 function modeAndDate(){
@@ -435,9 +445,9 @@ function compose(info){
   var g2 = x.createLinearGradient(0, H - 280, 0, H); g2.addColorStop(0, "rgba(3,5,10,0)"); g2.addColorStop(1, "rgba(3,5,10,.75)"); x.fillStyle = g2; x.fillRect(0, H - 280, W, 280);
   var cardP = s.phase === "card" ? TL.ease(s.c * 5) : 0, hudA = 1 - cardP, introA = s.phase === "intro" ? TL.ease(s.f) : 1;
   if (info.head && s.phase === "trip"){
-    var pt = sm.project(info.head), r = x.createRadialGradient(pt.x, pt.y, 0, pt.x, pt.y, 70);
-    r.addColorStop(0, tr.color + "cc"); r.addColorStop(1, tr.color + "00"); x.fillStyle = r; x.fillRect(pt.x - 70, pt.y - 70, 140, 140);
-    x.font = "64px " + FONT; x.textAlign = "center"; x.textBaseline = "middle"; x.fillText(MODES[tr.mode].emoji, pt.x, pt.y);
+    var pt = sm.project(info.head), r = x.createRadialGradient(pt.x, pt.y, 0, pt.x, pt.y, 118);
+    r.addColorStop(0, tr.color + "cc"); r.addColorStop(1, tr.color + "00"); x.fillStyle = r; x.fillRect(pt.x - 118, pt.y - 118, 236, 236);
+    drawModeIcon(x, tr.mode, pt.x, pt.y, 166);
   }
   x.save(); x.globalAlpha = hudA * introA;
   var mo = TL.monthOf(tr.start), prevT = story.trips[story.trips.indexOf(tr) - 1], pm = prevT ? TL.monthOf(prevT.start) : null;
@@ -449,7 +459,12 @@ function compose(info){
   x.globalAlpha = hudA * introA;
   var fn = tr.fromName, tn = tr.toName, names;
   if (fn && tn && fn === tn) names = "Around " + fn; else if (fn || tn) names = (fn || "?") + "  \u2192  " + (tn || "?"); else names = MODES[tr.mode].label + " \u00B7 " + TL.fmtKm(tr.km) + " km";
-  if (s.phase === "trip" || s.phase === "intro"){ x.fillStyle = tr.color; fit(x, MODES[tr.mode].emoji + "  " + names.toUpperCase(), W - 128, 46, 700); x.fillText(MODES[tr.mode].emoji + "  " + names.toUpperCase(), 64, 352); }
+  if (s.phase === "trip" || s.phase === "intro"){
+    var hudIcon = 120, hudGap = 18, hudTextX = 64 + hudIcon + hudGap;
+    x.fillStyle = tr.color; fit(x, names.toUpperCase(), W - 128 - hudIcon - hudGap, 46, 700);
+    x.fillText(names.toUpperCase(), hudTextX, 352);
+    drawModeIcon(x, tr.mode, 64 + hudIcon / 2, 352 - 18, hudIcon);
+  }
   x.restore();
   if (s.phase === "finale" && st.title){ x.save(); x.globalAlpha = TL.ease(s.f * 3); x.textAlign = "center"; x.fillStyle = "#fff"; x.textBaseline = "alphabetic"; fit(x, st.title, W - 160, 70, 800); x.shadowColor = "rgba(0,0,0,.6)"; x.shadowBlur = 14; x.fillText(st.title, W / 2, 470); x.restore(); }
   if (s.phase === "intro" && st.title){ x.save(); x.globalAlpha = 1 - introA; x.textAlign = "center"; x.fillStyle = "#fff"; fit(x, st.title, W - 160, 84, 800); x.fillText(st.title, W / 2, H / 2); x.restore(); }
@@ -556,7 +571,7 @@ document.addEventListener("keydown", function(e){
     var f = Array.prototype.filter.call($("storyModal").querySelectorAll("button, input, select"), function(el){ return !el.disabled && el.offsetParent !== null || el === document.activeElement; });
     if (f.length){ var first = f[0], last = f[f.length - 1]; if (e.shiftKey && document.activeElement === first){ e.preventDefault(); last.focus(); } else if (!e.shiftKey && document.activeElement === last){ e.preventDefault(); first.focus(); } }
   }
-  if (e.key === "Escape" && !$("storyModal").hidden) backToMap(); if (e.key === " " && !$("storyModal").hidden && e.target.tagName !== "INPUT" && e.target.tagName !== "SELECT" && e.target.tagName !== "BUTTON"){ e.preventDefault(); playing ? pause() : play(); } });
+  if (e.key === "Escape" && !$("storyModal").hidden) backToMap(); if (e.key === " " && !$("storyModal").hidden && e.target.tagName !== "INPUT" && e.target.tagName !== "SELECT" && e.target.tagName !== "BUTTON" && e.target.tagName !== "TEXTAREA"){ e.preventDefault(); playing ? pause() : play(); } });
 $("spPlay").addEventListener("click", function(){ playing ? pause() : play(); });
 $("spRestart").addEventListener("click", function(){ pause(); tNow = 0; render(0); updateTimeUI(); seekMusicToStart(); });
 $("spScrub").addEventListener("input", function(e){ var v = parseFloat(e.target.value); pause(); tNow = isNaN(v) ? 0 : v; if (story) render(tNow); updateTimeUI(); });
@@ -631,8 +646,8 @@ $("spMusicPreview").addEventListener("click", function(){
   if (a.src && !a.paused){ pauseMusic(); return; }
   seekMusicToStart(); playMusic();
 });
-$("musicPlayer").addEventListener("play", function(){ $("spMusicPreview").textContent = "Pause preview"; $("spMusicPreview").setAttribute("aria-pressed", "true"); });
-$("musicPlayer").addEventListener("pause", function(){ $("spMusicPreview").textContent = "Preview"; $("spMusicPreview").setAttribute("aria-pressed", "false"); });
+$("musicPlayer").addEventListener("play", function(){ $("spMusicPreview").textContent = "Pause"; $("spMusicPreview").setAttribute("aria-pressed", "true"); });
+$("musicPlayer").addEventListener("pause", function(){ $("spMusicPreview").textContent = "Listen"; $("spMusicPreview").setAttribute("aria-pressed", "false"); });
 $("musicPlayer").addEventListener("timeupdate", function(){
   var a = $("musicPlayer");
   if ($("spMusicLoop").checked && a.duration && a.currentTime >= a.duration - 0.15) a.currentTime = +$("spMusicStart").value || 0;
@@ -667,29 +682,66 @@ function startRecording(){
     if (!mime){ $("spStatus").textContent = "This browser can't record video. Use the MP4 script instead."; return; }
     fellBack = wantFmt.toUpperCase() + " isn't supported here - recording " + other.toUpperCase() + " instead. ";
   }
-  var videoStream = $("storyCanvas").captureStream(30), stream = videoStream, chunks = [];
-  var musicTrack = currentMusic();
-  if (musicTrack.file){
-    ensureAudioGraph();
-    if (audioCtx && musicDest){
-      stream = new MediaStream();
-      videoStream.getVideoTracks().forEach(function(tr){ stream.addTrack(tr); });
-      musicDest.stream.getAudioTracks().forEach(function(tr){ stream.addTrack(tr); });
+  var videoStream, stream, chunks = [], rec, recOpts = mime ? { mimeType: mime, videoBitsPerSecond: 12000000 } : { videoBitsPerSecond: 12000000 };
+  try {
+    videoStream = $("storyCanvas").captureStream(30); stream = videoStream;
+    var musicTrack = currentMusic(), usedAudio = false;
+    if (musicTrack.file){
+      try {
+        ensureAudioGraph();
+        if (audioCtx && musicDest){
+          var combined = new MediaStream();
+          videoStream.getVideoTracks().forEach(function(tr){ combined.addTrack(tr); });
+          musicDest.stream.getAudioTracks().forEach(function(tr){ combined.addTrack(tr); });
+          stream = combined; usedAudio = true;
+        }
+      } catch (audioErr){ console.error("Audio routing for recording failed, continuing video-only:", audioErr); stream = videoStream; usedAudio = false; }
     }
+    try {
+      rec = new MediaRecorder(stream, recOpts);
+    } catch (recErr){
+      if (usedAudio){
+        console.error("MediaRecorder rejected the combined audio+video stream, retrying video-only:", recErr);
+        stream = videoStream;
+        rec = new MediaRecorder(stream, recOpts);
+        fellBack += "Background music couldn't be included in this browser - recording video only. ";
+      } else { throw recErr; }
+    }
+  } catch (err){
+    console.error("startRecording failed:", err);
+    $("spStatus").textContent = "Couldn't start recording in this browser (" + (err && err.message ? err.message : err) + "). Use the MP4 script instead.";
+    return;
   }
-  var rec = new MediaRecorder(stream, mime ? { mimeType: mime, videoBitsPerSecond: 12000000 } : { videoBitsPerSecond: 12000000 });
   rec.ondataavailable = function(e){ if (e.data && e.data.size) chunks.push(e.data); };
+  rec.onerror = function(e){
+    $("spStatus").textContent = "Recording failed (" + ((e.error && e.error.message) || "unknown error") + ").";
+    recording = null; clearTimeout(recordStopFailsafe); resetRecordUI();
+  };
   rec.onstop = function(){
+    clearTimeout(recordStopFailsafe);
     var type = rec.mimeType || mime || "video/webm", ext = /mp4/.test(type) ? "mp4" : "webm", blob = new Blob(chunks, { type: type }), a = document.createElement("a");
     a.href = URL.createObjectURL(blob); a.download = "traweller-story." + ext; a.click(); setTimeout(function(){ URL.revokeObjectURL(a.href); }, 4000);
     $("spStatus").textContent = "Saved traweller-story." + ext + (ext === "webm" ? " (WebM - use the MP4 script for MP4)." : "."); resetRecordUI();
   };
-  recording = { rec: rec, paused: false }; $("exGoRow").hidden = true; $("recCtlRow").hidden = false; $("spRecPause").textContent = "Pause"; $("spRecPause").setAttribute("aria-pressed", "false");
-  $("exFormat").disabled = true; $("spVideoFormat").disabled = true; $("spSpeed").disabled = true; $("spMusic").disabled = true; $("spMusicStart").disabled = true; $("spMusicLoop").disabled = true; $("spMusicPreview").disabled = true;
-  $("spPlay").disabled = true; $("spRestart").disabled = true; $("spScrub").disabled = true;
-  $("spProgWrap").hidden = false; setProg(0, "0:00 / " + fmtTime(story.total));
-  $("spStatus").textContent = fellBack + "Recording in real time - keep this tab visible until it finishes.";
-  pause(); tNow = 0; render(0); seekMusicToStart(); rec.start(); play();
+  try {
+    recording = { rec: rec, paused: false }; $("exGoRow").hidden = true; $("recCtlRow").hidden = false; $("spRecPause").textContent = "Pause"; $("spRecPause").setAttribute("aria-pressed", "false");
+    $("exFormat").disabled = true; $("spVideoFormat").disabled = true; $("spSpeed").disabled = true; $("spMusic").disabled = true; $("spMusicStart").disabled = true; $("spMusicLoop").disabled = true; $("spMusicPreview").disabled = true;
+    $("spPlay").disabled = true; $("spRestart").disabled = true; $("spScrub").disabled = true;
+    $("spProgWrap").hidden = false; setProg(0, "0:00 / " + fmtTime(story.total));
+    $("spStatus").textContent = fellBack + "Recording in real time - keep this tab visible until it finishes.";
+    pause(); tNow = 0; render(0); seekMusicToStart();
+    play();
+  } catch (err){
+    console.error("startRecording setup failed after the recorder was created:", err);
+    $("spStatus").textContent = "Couldn't start recording (" + (err && err.message ? err.message : err) + ").";
+    recording = null; resetRecordUI();
+    return;
+  }
+  try { rec.start(); } catch (err){
+    console.error("rec.start() failed:", err);
+    $("spStatus").textContent = "Couldn't start recording (" + (err && err.message ? err.message : err) + ").";
+    recording = null; pause(); resetRecordUI();
+  }
 }
 function pauseRecording(){
   if (!recording || recording.paused) return;
@@ -738,12 +790,19 @@ function startGif(){
     .catch(function(e){ $("spStatus").textContent = e.message === "cancelled" ? "GIF export cancelled." : "GIF export failed: " + e.message; })
     .then(function(){ gifUi(false); if (story && !$("storyModal").hidden) render(tNow); });
 }
+var recordStopFailsafe = null;
 function finishRecording(){
-  var r = recording; recording = null;
+  var r = recording; if (!r) return; recording = null;
   $("spRecPause").disabled = true; $("spRecStop").disabled = true;
   $("spProgSpin").hidden = false; setProg(100, "Finishing up your video\u2026");
   $("spStatus").textContent = "Finishing up - almost done, keep this tab open.";
-  setTimeout(function(){ try { r.rec.stop(); } catch (e) {} }, 600);
+  recordStopFailsafe = setTimeout(function(){
+    $("spStatus").textContent = "The recording didn't finish in time. Try again, or use the MP4 script instead.";
+    resetRecordUI();
+  }, 15000);
+  setTimeout(function(){
+    try { r.rec.stop(); } catch (e) { clearTimeout(recordStopFailsafe); $("spStatus").textContent = "Couldn't finish the recording (" + e.message + ")."; resetRecordUI(); }
+  }, 600);
 }
 
 
@@ -801,7 +860,7 @@ function renderTxList(){
   allItems().forEach(function(o){
     var li = document.createElement("li"), label = o.locked ? "TraWeller Map brand text" : (String(o.text).split("\n")[0] || "(empty text)");
     if (!o.locked){ var cb = document.createElement("input"); cb.type = "checkbox"; cb.checked = o.on; cb.setAttribute("aria-label", "Show text: " + label); cb.style.width = "auto"; cb.addEventListener("change", function(){ o.on = cb.checked; if (!o.on && selId === o.id) selectItem(null); redrawNow(); }); li.appendChild(cb); }
-    var b = document.createElement("button"); b.type = "button"; b.textContent = label; b.className = o.id === selId ? "on" : ""; b.addEventListener("click", function(){ selectItem(o.id); }); li.appendChild(b);
+    var b = document.createElement("button"); b.type = "button"; b.textContent = label; b.className = o.id === selId ? "on" : ""; b.addEventListener("click", function(){ selectItem(o.id === selId ? null : o.id); }); li.appendChild(b);
     ul.appendChild(li);
   });
 }

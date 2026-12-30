@@ -2,19 +2,34 @@
 
 Turn a journey into a route map, an animated GIF or a 9:16 story video. Everything runs in the browser.
 
-- Live (GitHub Pages): https://arkarjun.github.io/TraWellerMap/
-- Custom link: https://labs.geominds.in/TraWellerMap (proxied through from the
-  [lab-geominds](https://github.com/arkarjun/lab-geominds) site)
+- Live: https://labs.geominds.in/TraWellerMap
 - Licence: MIT (see [LICENSE](LICENSE))
+
+## Why This Exists
+
+A few months back, people in my feed started sharing animated maps of their year, Google Timeline
+turned into a moving route with music and a title card. I wanted one too, and ran into the same
+wall three times.
+
+Most tools that make these need a paid AI plan. What about people who don't have one? What about
+people like me, who care about privacy and turned Location History off years ago, so there's no
+Timeline sitting anywhere to feed in? And what if you only want four trips shown, not the whole
+year?
+
+So I built TraWeller Map to answer all three at once. No AI model runs anywhere in it, nothing is
+stored on a server, just your own browser tab, your own data, your own choice of what goes in. Add
+stops by hand or import your own Timeline export, then pick exactly which trips make the final map.
 
 ## About
 
 TraWeller Map is a small, single-file browser tool for turning a trip into something shareable: a
 static route map, an animated GIF, or a 9:16 "story" video of the kind you would post to Instagram
-or WhatsApp Status. It started life as a Leaflet-based travel map inside the Schemify project and
-has since been rebuilt from scratch on MapLibre GL as its own standalone tool, part of Geominds'
-labs.geominds.in. There is no backend and no account: everything, including the Google Timeline
-import, happens in your own browser tab.
+or WhatsApp Status. It started life as a Leaflet-based travel map inside the Schemify project, built so
+participants at FOSS4G India could mark where they were travelling from, for a display at the
+conference's India booth. It has since been rebuilt from scratch on MapLibre GL as its own
+standalone tool, part of Geominds' labs.geominds.in, and grown well beyond that one event. There
+is no backend and no account: everything, including the Google Timeline import, happens in your
+own browser tab.
 
 ## Features
 
@@ -68,7 +83,7 @@ In the studio, download the story data (.json), then:
 
 ```
 npm i playwright && npx playwright install chromium     # one time; ffmpeg must be on PATH
-node export-video.mjs traweller-story.json traweller-story.mp4 --url https://arkarjun.github.io/TraWellerMap/ --headed
+node export-video.mjs traweller-story.json traweller-story.mp4 --url https://labs.geominds.in/TraWellerMap --headed
 ```
 
 ## Deploy
@@ -91,6 +106,17 @@ Privacy: Timeline files are read in the browser only and never uploaded. Only ~5
 sent to Nominatim to name cities. The live deployments (GitHub Pages and labs.geominds.in) use
 privacy-friendly, cookieless GoatCounter analytics to count visits; this is switched off
 automatically for local development and for any other fork or deployment.
+
+## Contributing
+
+TraWeller Map is open source under the MIT licence. Fork it, change it, add whatever feature you
+want that I haven't built yet. If it turns out useful beyond just you, send a pull request.
+
+## Bugs & Feedback
+
+Found a bug, or have an idea for what's missing? [Open an issue on
+GitHub](https://github.com/arkarjun/TraWellerMap/issues), or find me as @arkarjun on X and
+LinkedIn, or at [arkives.in](https://arkives.in).
 
 Built with [Claude](https://claude.com).
 

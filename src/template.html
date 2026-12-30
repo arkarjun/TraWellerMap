@@ -19,27 +19,27 @@
 </script>
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/maplibre-gl/4.7.1/maplibre-gl.css" />
 <style>
-  :root{ --bg:#f5f6f8; --panel:#ffffff; --border:#e1e4ea; --text:#1c1f26; --muted:#5b6472; --accent:#2f6fed; --radius:10px; }
+  :root{ --bg:#0d111a; --panel:#161b26; --border:#2a3242; --text:#e8ebf2; --heading:#c9cfdb; --muted:#98a1b3; --accent:#2f6fed; --accent-light:#8fb4ff; --accent-tint:rgba(47,111,237,.18); --danger:#ff6b6b; --warn:#f2b155; --radius:10px; }
   *{box-sizing:border-box;}
   [hidden]{display:none !important;}
-  body{ margin:0; font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif; background:var(--bg); color:var(--text); height:100vh; height:100dvh; overflow:hidden; }
+  body{ margin:0; font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif; background:var(--bg); color:var(--text); height:100vh; height:100dvh; overflow:hidden; color-scheme:dark; }
   #manualView{position:fixed; inset:0; display:flex;}
   #importView{position:fixed; inset:0; z-index:4000; background:var(--bg); overflow-y:auto; display:none; justify-content:center; padding:24px 16px;}
   #importView:not([hidden]){display:flex;} .impBox{width:min(560px,100%); display:flex; flex-direction:column; gap:12px; align-self:flex-start;}
   #startModal{position:fixed; inset:0; z-index:6000; background:rgba(12,16,26,.6); display:none; align-items:center; justify-content:center; padding:16px; overflow-y:auto;}
-  #startModal:not([hidden]){display:flex;} .startBox{background:#fff; border-radius:16px; padding:28px; width:min(640px,100%); display:flex; flex-direction:column; gap:16px; box-shadow:0 12px 48px rgba(0,0,0,.35);}
+  #startModal:not([hidden]){display:flex;} .startBox{background:var(--panel); border-radius:16px; padding:28px; width:min(640px,100%); display:flex; flex-direction:column; gap:16px; box-shadow:0 12px 48px rgba(0,0,0,.5);}
   .startBox h1{font-size:24px;} .startBox p{margin:0; color:var(--muted); font-size:14px; line-height:1.5;}
-  .startCards{display:grid; grid-template-columns:1fr 1fr; gap:12px;} .startCard{text-align:left; padding:16px; border:2px solid var(--border); border-radius:12px; display:flex; flex-direction:column; gap:6px; font-size:14px; min-height:120px; background:#fff;}
-  .startCard strong{font-size:16px;} .startCard span{font-weight:400; color:var(--muted); font-size:13px; line-height:1.4;} .startCard:hover:not(:disabled){border-color:var(--accent); background:#f4f8ff;}
+  .startCards{display:grid; grid-template-columns:1fr 1fr; gap:12px;} .startCard{text-align:left; padding:16px; border:2px solid var(--border); border-radius:12px; display:flex; flex-direction:column; gap:6px; font-size:14px; min-height:120px; background:var(--panel); color:var(--text);}
+  .startCard strong{font-size:16px;} .startCard span{font-weight:400; color:var(--muted); font-size:13px; line-height:1.4;} .startCard:hover:not(:disabled){border-color:var(--accent); background:var(--accent-tint);}
   .stopRow{display:grid; grid-template-columns:22px 1fr; gap:6px 8px; padding:8px 0; border-bottom:1px solid var(--border); align-items:center;}
   .stopRow .ctl{grid-column:2; display:flex; gap:6px; align-items:center; flex-wrap:wrap;} .stopRow .ctl select{flex:1.2; min-width:110px;} .stopRow .ctl input{flex:1; min-width:120px;} .stopRow .ctl button.zoomTo, .stopRow .ctl button.insertAfter{padding:4px 8px; font-size:11.5px;}
   .stopRow .idx{width:20px; height:20px; border-radius:50%; background:var(--accent); color:#fff; font-size:11px; font-weight:700; display:flex; align-items:center; justify-content:center;} .stopRow .name{font-size:13px;} .stopRow .name small{display:block; color:var(--muted); font-size:11px;} .stopRow button.remove{border:none; background:none; color:var(--muted); font-size:18px; padding:0 6px;}
-  .sec{border:1px solid #2a3242; border-radius:10px; padding:8px 10px;} .sec > summary{cursor:pointer; font-weight:700; font-size:13px; color:#c9cfdb;} .sec[open] > summary{margin-bottom:8px;}
-  .sec > *:not(summary){margin-top:8px;} .storyPanel input[type=text], .storyPanel input[type=number], .storyPanel textarea{background:#161b26; border:1px solid #2a3242; color:#e8ebf2; border-radius:7px; padding:7px 8px; font-size:13px; width:100%; font-family:inherit;}
-  .storyPanel input[type=color]{width:44px; height:34px; padding:0; border:1px solid #2a3242; background:#161b26; border-radius:6px;}
+  .sec{border:1px solid var(--border); border-radius:10px; padding:8px 10px;} .sec > summary{cursor:pointer; font-weight:700; font-size:13px; color:var(--heading);} .sec[open] > summary{margin-bottom:8px;}
+  .sec > *:not(summary){margin-top:8px;} .storyPanel input[type=text], .storyPanel input[type=number], .storyPanel textarea{background:var(--panel); border:1px solid var(--border); color:var(--text); border-radius:7px; padding:7px 8px; font-size:13px; width:100%; font-family:inherit;}
+  .storyPanel input[type=color]{width:44px; height:34px; padding:0; border:1px solid var(--border); background:var(--panel); border-radius:6px;}
   #txList{list-style:none; margin:0; padding:0; display:flex; flex-direction:column; gap:4px;} #txList li{display:flex; align-items:center; gap:6px;} #txList li button{flex:1; text-align:left; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;} #txList li button.on{border-color:#ffb703;}
   #txGuide{position:absolute; border:2px dashed #ffb703; pointer-events:none; display:none; border-radius:4px;} .storyStage{touch-action:none; cursor:default;}
-  .fmtBtn.active{background:#eaf1ff !important; color:#0b3d91 !important; border-color:var(--accent) !important;}
+  .fmtBtn.active{background:var(--accent-tint) !important; color:var(--accent-light) !important; border-color:var(--accent) !important;}
   body.modalOpen{overflow:hidden;}
   #sidebar{ width:350px; flex-shrink:0; background:var(--panel); border-right:1px solid var(--border); display:flex; flex-direction:column; padding:16px; gap:12px; overflow-y:auto; }
   h1{font-size:16px; margin:0;} h1 span{display:block; font-size:12px; font-weight:400; color:var(--muted); margin-top:2px;}
@@ -48,31 +48,31 @@
   details.card > summary{cursor:pointer; list-style-position:inside;} details.card[open] > summary{margin-bottom:8px;}
   details.card > *:not(summary){margin-top:8px;} details.card > summary + *{margin-top:0;}
   label{font-size:12.5px; font-weight:600;}
-  input[type=text], input[type=number], select{ width:100%; padding:7px 8px; border:1px solid var(--border); border-radius:7px; font-size:13px; font-family:inherit; background:#fff; color:var(--text); }
-  button{ padding:7px 10px; border-radius:7px; border:1px solid var(--border); background:#fff; font-size:12.5px; font-weight:600; cursor:pointer; color:var(--text); }
+  input[type=text], input[type=number], input[type=date], select{ width:100%; padding:7px 8px; border:1px solid var(--border); border-radius:7px; font-size:13px; font-family:inherit; background:var(--panel); color:var(--text); color-scheme:dark; }
+  button{ padding:7px 10px; border-radius:7px; border:1px solid var(--border); background:var(--panel); font-size:12.5px; font-weight:600; cursor:pointer; color:var(--text); }
   button:hover:not(:disabled){border-color:var(--accent);} button:disabled{opacity:.5; cursor:not-allowed;}
   button:focus-visible, input:focus-visible, select:focus-visible, summary:focus-visible{outline:2px solid var(--accent); outline-offset:2px;}
   button.primary{background:var(--accent); border-color:var(--accent); color:#fff;}
-  button.toggle.active{background:#eaf1ff; border-color:var(--accent); color:var(--accent);}
+  button.toggle.active{background:var(--accent-tint); border-color:var(--accent); color:var(--accent-light);}
   .row{display:flex; gap:6px;} .row > *{flex:1;}
   .chk{display:flex; align-items:center; gap:8px;} .chk input{width:auto;} .chk label{font-weight:500;}
-  .hint{font-size:11.5px; color:var(--muted); line-height:1.4;} .hint.warn{color:#b45309;}
+  .hint{font-size:11.5px; color:var(--muted); line-height:1.4;} .hint.warn{color:var(--warn);}
   #waypointList{list-style:none; margin:0; padding:0; display:flex; flex-direction:column;}
   .wp{display:flex; align-items:center; gap:8px; padding:6px 0;}
   .wp .idx{ width:20px; height:20px; border-radius:50%; background:var(--accent); color:#fff; font-size:11px; font-weight:700; display:flex; align-items:center; justify-content:center; flex-shrink:0; }
   .wp .name{flex:1; font-size:13px;} .wp .name small{display:block; color:var(--muted); font-size:11px;}
-  .wp button.remove{border:none; background:none; color:var(--muted); font-size:16px; padding:0 6px; cursor:pointer;} .wp button.remove:hover{color:#d33;}
+  .wp button.remove{border:none; background:none; color:var(--muted); font-size:16px; padding:0 6px; cursor:pointer;} .wp button.remove:hover{color:var(--danger);}
   .leg{display:flex; align-items:center; gap:6px; padding:2px 0 2px 26px; font-size:12px; color:var(--muted);}
   .swatch{width:18px; height:3px; border-radius:2px; flex-shrink:0;}
-  #legend{display:flex; flex-direction:column; gap:6px;} .legendRow{display:flex; align-items:center; gap:8px; font-size:12px;}
+  #legend{display:flex; flex-direction:column; gap:6px;} .legendRow{display:flex; align-items:center; gap:8px; font-size:12px;} .legendRow img{width:18px; height:18px; object-fit:contain; flex-shrink:0;}
   #mapWrap{flex:1; height:100%; position:relative;} #map{position:absolute; inset:0;}
   #frameOverlay{position:absolute; inset:0; width:100%; height:100%; object-fit:fill; pointer-events:none; display:none; z-index:1000;}
-  #status{font-size:11.5px; color:var(--muted); min-height:14px;} #status.error{color:#c0392b;}
-  .attribution{font-size:10.5px; color:var(--muted); margin-top:auto; padding-top:8px; border-top:1px solid var(--border);}
+  #status{font-size:11.5px; color:var(--muted); min-height:14px;} #status.error{color:var(--danger);}
+  .attribution{font-size:10.5px; color:var(--muted); margin-top:auto; padding-top:8px; border-top:1px solid var(--border); text-align:center;}
   .stopPin{position:relative; width:22px; height:22px;}
   .stopPin .dot{display:flex; width:22px; height:22px; border-radius:50%; background:var(--accent); color:#fff; border:2px solid #fff; box-shadow:0 1px 4px rgba(0,0,0,.4); font-size:11px; font-weight:700; align-items:center; justify-content:center;}
   .placeLabel{position:absolute; left:28px; top:50%; transform:translateY(-50%); white-space:nowrap; background:rgba(255,255,255,.92); border:1px solid var(--border); border-radius:5px; padding:1px 6px; font-size:12px; font-weight:600; color:var(--text);}
-  .planeMarker{font-size:28px; line-height:1; text-shadow:0 0 4px #fff,0 0 4px #fff,0 0 4px #fff; pointer-events:none;}
+  .modeMarker{width:72.8px; height:72.8px; object-fit:contain; filter:drop-shadow(0 0 3px #fff) drop-shadow(0 0 3px #fff); pointer-events:none;}
   #titleBar{position:absolute; top:0; left:0; right:0; z-index:1001; text-align:center; padding:14px 10px; pointer-events:none; display:none;}
   #titleBar span{display:inline-block; background:rgba(255,255,255,.88); padding:6px 18px; border-radius:8px; font-size:20px; font-weight:700; color:#1c1f26; box-shadow:0 1px 6px rgba(0,0,0,.15);}
   #attributionBar{position:absolute; bottom:0; left:0; right:0; z-index:1002; text-align:center; padding:3px 8px; pointer-events:none;}
@@ -83,10 +83,10 @@
   .framePreviewRow span{font-size:12px; color:var(--muted); flex:1; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;}
   input[type=file]{font-size:12px; max-width:100%;}
   /* story modal */
-  #storyModal{position:fixed; inset:0; z-index:5000; background:#07090e; color:#e8ebf2; display:none; flex-direction:column; padding:0;}
+  #storyModal{position:fixed; inset:0; z-index:5000; background:var(--bg); color:var(--text); display:none; flex-direction:column; padding:0;}
   #storyModal:not([hidden]){display:flex;}
-  .storyBar{display:flex; align-items:center; gap:14px; padding:10px 16px; border-bottom:1px solid #2a3242; background:#0d111a; padding-top:max(10px, env(safe-area-inset-top));}
-  .storyBar span{font-size:14px; font-weight:600; color:#c9cfdb;}
+  .storyBar{display:flex; align-items:center; gap:14px; padding:10px 16px; border-bottom:1px solid var(--border); background:var(--bg); padding-top:max(10px, env(safe-area-inset-top));}
+  .storyBar span{font-size:14px; font-weight:600; color:var(--heading);}
   #storyBack{background:#fff; color:#0b1020; border:2px solid #fff; font-size:15px; font-weight:700; padding:10px 18px; min-height:44px; border-radius:999px; box-shadow:0 2px 10px rgba(0,0,0,.5);}
   #storyBack:hover:not(:disabled){background:#dbe8ff; border-color:#dbe8ff;} #storyBack:focus-visible{outline:3px solid #ffb703; outline-offset:2px;}
   .storyBody{flex:1; min-height:0; display:flex; align-items:center; justify-content:center; gap:28px; padding:16px;}
@@ -98,10 +98,10 @@
   #spProgWrap{display:flex; gap:8px; align-items:center;} #spProgWrap progress{flex:1; height:14px;}
   .spin{width:14px; height:14px; flex-shrink:0; border:2px solid rgba(127,127,127,.3); border-top-color:currentColor; border-radius:50%; display:inline-block; animation:tmspin .7s linear infinite;} @keyframes tmspin{to{transform:rotate(360deg);}}
   .mapBtn,#backdrop{display:none;}
-  .storyPanel label{color:#c9cfdb;} .storyPanel .hint{color:#98a1b3;}
-  .storyPanel button{background:#161b26; border-color:#2a3242; color:#e8ebf2;} .storyPanel button.primary{background:var(--accent); border-color:var(--accent); color:#fff;}
-  .storyPanel select{background:#161b26; border-color:#2a3242; color:#e8ebf2;}
-  #spStatus{font-size:12px; color:#9fd1ff; min-height:16px;} #spTime{font-variant-numeric:tabular-nums; font-size:12.5px; align-self:center; color:#c9cfdb;}
+  .storyPanel label{color:var(--heading);} .storyPanel .hint{color:var(--muted);}
+  .storyPanel button{background:var(--panel); border-color:var(--border); color:var(--text);} .storyPanel button.primary{background:var(--accent); border-color:var(--accent); color:#fff;}
+  .storyPanel select{background:var(--panel); border-color:var(--border); color:var(--text);}
+  #spStatus{font-size:12px; color:#9fd1ff; min-height:16px;} #spTime{font-variant-numeric:tabular-nums; font-size:12.5px; align-self:center; color:var(--heading);}
   .storyPanel input[type=range]{width:100%;}
   #storyMapHost{position:fixed; left:-20000px; top:0; width:1080px; height:1920px; pointer-events:none;}
   .maplibregl-ctrl-attrib{display:none;}
@@ -112,9 +112,9 @@
     body.menuOpen #sidebar{transform:none;}
     body.menuOpen #backdrop{display:block; position:fixed; inset:0; background:rgba(0,0,0,.45); z-index:2999;}
     #mapWrap{flex:1; width:100%; min-height:0;}
-    .mapBtn{display:block; position:absolute; z-index:1003; top:10px; padding:10px 14px; min-height:44px; font-size:14px; box-shadow:0 2px 8px rgba(0,0,0,.25);}
-    #menuBtn{left:10px;} #storyBtnMap{right:10px;}
-        input[type=text], input[type=number], select{font-size:16px; padding:10px;}
+    .mapBtn{display:block; position:absolute; z-index:1003; padding:10px 14px; min-height:44px; font-size:14px; box-shadow:0 2px 8px rgba(0,0,0,.25);}
+    #menuBtn{top:10px; left:10px;} #storyBtnMap{right:10px; bottom:calc(env(safe-area-inset-bottom, 0px) + 36px);}
+        input[type=text], input[type=number], input[type=date], select{font-size:16px; padding:10px;}
     button{min-height:40px; font-size:14px;}
     .wp button.remove{min-width:40px; min-height:40px;}
     .storyBody{flex-direction:column; gap:10px; padding:10px; justify-content:flex-start;}
@@ -163,7 +163,7 @@
     <span class="hint">Studio has its own style, darkness and overlay options.</span>
   </div>
 
-  <div class="attribution">Powered by TraWeller Map ❤️ &middot; Proudly <a href="https://github.com/arkarjun/TraWellerMap" target="_blank" rel="noopener">Open Sourced</a><br>engine <a href="https://maplibre.org/" target="_blank" rel="noopener">MapLibre GL JS</a> &middot; geocoding via <a href="https://nominatim.org/" target="_blank" rel="noopener">Nominatim</a>.</div>
+  <div class="attribution">TraWeller Map ❤️ Proudly OpenSourced by <a href="https://geominds.in" target="_blank" rel="noopener">Geominds</a><br>engine <a href="https://maplibre.org/" target="_blank" rel="noopener">MapLibre GL JS</a> &middot; geocoding via <a href="https://nominatim.org/" target="_blank" rel="noopener">Nominatim</a>.</div>
 </div>
 
 <div id="mapWrap">
@@ -194,7 +194,7 @@
     <div id="impStatus" role="status" aria-live="polite" class="hint"></div>
     <div class="row"><button id="impBack" type="button">&#8592; Change source</button><button class="primary" id="tlGo" type="button" disabled>Next: Review trips &#8594;</button></div>
     <button id="tlSkip" type="button" hidden>Skip place naming and continue</button>
-    <div class="attribution">Powered by TraWeller Map ❤️ &middot; Proudly <a href="https://github.com/arkarjun/TraWellerMap" target="_blank" rel="noopener">Open Sourced</a></div>
+    <div class="attribution">TraWeller Map ❤️ Proudly OpenSourced by <a href="https://geominds.in" target="_blank" rel="noopener">Geominds</a></div>
   </div>
 </div>
 
@@ -263,7 +263,7 @@
       <label for="spMusic">Background music</label><select id="spMusic"></select>
       <p class="hint" id="spMusicHint"></p>
       <div id="spMusicTrim" hidden>
-        <div class="row"><button id="spMusicPreview" type="button" aria-pressed="false">Preview</button></div>
+        <div class="row"><button id="spMusicPreview" type="button" aria-pressed="false">Listen</button></div>
         <label for="spMusicStart">Start the song at <span id="spMusicStartV">0:00</span></label>
         <input type="range" id="spMusicStart" min="0" max="0" step="1" value="0">
         <div class="chk"><input type="checkbox" id="spMusicLoop" checked><label for="spMusicLoop">Loop the song to fill the whole video</label></div>

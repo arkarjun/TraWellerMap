@@ -65,13 +65,13 @@ function rdp(pts, tolKm){
 }
 
 var MODES = {
-  flight: { label: "Flight", emoji: "\u2708\uFE0F", color: "#2f6fed", dash: "dash",  curved: true,  maxKmh: 1100 },
-  train:  { label: "Train",  emoji: "\uD83D\uDE86", color: "#8a4fdb", dash: "solid", curved: false, maxKmh: 400 },
-  bus:    { label: "Bus",    emoji: "\uD83D\uDE8C", color: "#e0862a", dash: "solid", curved: false, maxKmh: 160 },
-  car:    { label: "Car",    emoji: "\uD83D\uDE97", color: "#2aa876", dash: "solid", curved: false, maxKmh: 220 },
-  ferry:  { label: "Ferry",  emoji: "\u26F4\uFE0F", color: "#0e9fbc", dash: "solid", curved: false, maxKmh: 80 },
-  bike:   { label: "Bike",   emoji: "\uD83D\uDEB4", color: "#d94f8b", dash: "solid", curved: false, maxKmh: 60 },
-  walk:   { label: "Walk",   emoji: "\uD83D\uDEB6", color: "#666666", dash: "dot",   curved: false, maxKmh: 25 }
+  flight: { label: "Flight", emoji: "\u2708\uFE0F", icon: "assets/icons/png/plane.png", color: "#2f6fed", dash: "dash",  curved: true,  maxKmh: 1100 },
+  train:  { label: "Train",  emoji: "\uD83D\uDE86", icon: "assets/icons/png/train.png", color: "#8a4fdb", dash: "solid", curved: false, maxKmh: 400 },
+  bus:    { label: "Bus",    emoji: "\uD83D\uDE8C", icon: "assets/icons/png/bus.png",   color: "#e0862a", dash: "solid", curved: false, maxKmh: 160 },
+  car:    { label: "Car",    emoji: "\uD83D\uDE97", icon: "assets/icons/png/car.png",   color: "#2aa876", dash: "solid", curved: false, maxKmh: 220 },
+  ferry:  { label: "Ferry",  emoji: "\u26F4\uFE0F", icon: "assets/icons/png/ferry.png", color: "#0e9fbc", dash: "solid", curved: false, maxKmh: 80 },
+  bike:   { label: "Bike",   emoji: "\uD83D\uDEB4", icon: "assets/icons/png/bike.png",  color: "#d94f8b", dash: "solid", curved: false, maxKmh: 60 },
+  walk:   { label: "Walk",   emoji: "\uD83D\uDEB6", icon: "assets/icons/png/walk.png",  color: "#666666", dash: "dot",   curved: false, maxKmh: 25 }
 };
 
 var TYPE_MODE = {
