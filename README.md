@@ -3,7 +3,8 @@
 Turn a journey into a route map, an animated GIF or a 9:16 story video. Everything runs in the browser.
 
 - Live (GitHub Pages): https://arkarjun.github.io/TraWellerMap/
-- Planned custom link: https://labs.geominds.in/traweller
+- Custom link: https://labs.geominds.in/TraWellerMap (proxied through from the
+  [lab-geominds](https://github.com/arkarjun/lab-geominds) site)
 - Licence: MIT (see [LICENSE](LICENSE))
 
 ## About
@@ -72,10 +73,12 @@ node export-video.mjs traweller-story.json traweller-story.mp4 --url https://ark
 
 ## Deploy
 
-- **GitHub Pages**: Settings > Pages > deploy from `main`, root.
-- **Netlify**: connect this repo (publish dir `.`, no build command; `netlify.toml` is included).
-  For `labs.geominds.in/traweller`, the site that serves `labs.geominds.in` needs a rewrite to this
-  deploy (see `handoff.md`).
+- **GitHub Pages**: Settings > Pages > deploy from `main`, root. This is the canonical deployment.
+- **labs.geominds.in/TraWellerMap**: served by the
+  [lab-geominds](https://github.com/arkarjun/lab-geominds) repo's Netlify site, which proxies that
+  path through to the GitHub Pages deployment above - nothing to configure in this repo for that.
+- A `netlify.toml` is still included here too, in case this repo is ever deployed to its own
+  Netlify site directly instead.
 
 ## Credits & data
 
@@ -88,6 +91,8 @@ Privacy: Timeline files are read in the browser only and never uploaded. Only ~5
 sent to Nominatim to name cities. The live deployments (GitHub Pages and labs.geominds.in) use
 privacy-friendly, cookieless GoatCounter analytics to count visits; this is switched off
 automatically for local development and for any other fork or deployment.
+
+Built with [Claude](https://claude.com).
 
 ## Licence
 
