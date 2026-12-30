@@ -76,7 +76,7 @@ function buildStyle(kind, activeId){
 function setBaseVisibility(m, id){ BASEMAPS.forEach(function(b){ m.setLayoutProperty("b-" + b.id, "visibility", b.id === id ? "visible" : "none"); }); }
 
 // ---------------------------------------------------------------- main map
-var state = { base: "osm", terrain: false };
+var state = { base: "esri", terrain: false };
 var map = new maplibregl.Map({ container: "map", style: buildStyle("main", state.base), center: [78.9, 20.5], zoom: 3.8, attributionControl: false, preserveDrawingBuffer: true, maxPitch: 80 });
 map.addControl(new maplibregl.NavigationControl({ visualizePitch: true }), "top-right");
 var mapReady = false, pending = [];
@@ -116,6 +116,7 @@ function applyTerrainMain(on){
 }
 $("basemapSel").addEventListener("change", function(e){ state.base = e.target.value; whenReady(function(){ setBaseVisibility(map, state.base); }); updateAttributionBar(); });
 $("terrainChk").addEventListener("change", function(e){ applyTerrainMain(e.target.checked); });
+applyTerrainMain(true);
 
 // ---------------------------------------------------------------- geocoding
 var lastNominatim = 0;
@@ -183,13 +184,13 @@ function renderAll(){
     markers.push(new maplibregl.Marker({ element: iconEl(mode.emoji), anchor: "center" }).setLngLat(mid).addTo(map));
   }
   whenReady(function(){ map.getSource("legs").setData({ type: "FeatureCollection", features: feats }); });
-  if (pts.length) fitPoints(pts, 10);
   renderList(); renderLegend(); updateStoryButton();
 }
 function fitPoints(pts, maxZoom){
   var b = new maplibregl.LngLatBounds(pts[0], pts[0]); pts.forEach(function(p){ b.extend(p); });
   map.fitBounds(b, { padding: 60, maxZoom: maxZoom || 10, duration: 700 });
 }
+function fitAllStops(){ var pts = waypoints.map(function(w){ return [w.lon, w.lat]; }); if (pts.length) fitPoints(pts, 10); }
 function renderList(){
   var list = $("waypointList"); $("wpCount").textContent = waypoints.length; list.innerHTML = "";
   waypoints.forEach(function(wp, i){
@@ -245,6 +246,7 @@ map.on("click", function(e){
   var lat = e.lngLat.lat, lon = e.lngLat.lng; setStatus("Naming the point...");
   reverseName(lat, lon).then(function(n){ addWaypoint(lat, lon, n, md.mode, md.date); setStatus(""); });
 });
+$("showOnMapBtn").addEventListener("click", fitAllStops);
 $("clearBtn").addEventListener("click", function(){ waypoints = []; renderAll(); });
 
 // ---------------------------------------------------------------- Google Timeline import
@@ -332,7 +334,7 @@ function startNaming(token){
 
 // ---------------------------------------------------------------- story mode
 var story = null, sm = null, storyReady = null, override = null, storyAttr = "";
-var st = { base: "osm", dark: 55, terrain: true, title: "", india: false };
+var st = { base: "esri", dark: 25, terrain: true, title: "", india: false };
 var cams = [], doneFeats = [], lastDone = -1, tNow = 0, playing = false, lastTs = 0, recording = null, lastInfo = null, speedMul = 1, studioStep = "layout";
 var W = 1080, H = 1920, FONT = '-apple-system, "Segoe UI", Roboto, Helvetica, Arial, sans-serif';
 fillBaseSelect($("spBase"), st.base);
@@ -454,10 +456,10 @@ function compose(info){
   if (cardP > 0) drawCard(x, s, cardP);
   var fr = $("frameOverlay"); if (fr.getAttribute("src") && fr.complete && fr.naturalWidth) x.drawImage(fr, 0, 0, W, H);
   drawOverlays(x);
-  var at = storyAttribution(); x.font = "500 21px " + FONT; var lines = wrapText(x, at, W - 120), lh = 28, bh = lines.length * lh + 14, tw = 0;
+  var at = storyAttribution(); x.font = "500 19px " + FONT; var lines = wrapText(x, at, W - 120), lh = 25, bh = lines.length * lh + 14, tw = 0;
   lines.forEach(function(l){ tw = Math.max(tw, x.measureText(l).width); });
-  x.fillStyle = "rgba(0,0,0,.5)"; rr(x, (W - tw) / 2 - 18, H - 34 - bh, tw + 36, bh, 16); x.fill(); x.fillStyle = "rgba(255,255,255,.88)"; x.textAlign = "center"; x.textBaseline = "middle";
-  lines.forEach(function(l, i){ x.fillText(l, W / 2, H - 34 - bh + 7 + lh / 2 + i * lh); });
+  x.fillStyle = "rgba(0,0,0,.5)"; rr(x, (W - tw) / 2 - 18, H - 20 - bh, tw + 36, bh, 16); x.fill(); x.fillStyle = "rgba(255,255,255,.88)"; x.textAlign = "center"; x.textBaseline = "middle";
+  lines.forEach(function(l, i){ x.fillText(l, W / 2, H - 20 - bh + 7 + lh / 2 + i * lh); });
   updateGuide();
 }
 function wrapText(x, text, maxW){
@@ -517,6 +519,7 @@ function setStudioStep(step){
   $("stepLayout").hidden = step !== "layout";
   $("stepRecord").hidden = step !== "record";
   $("studioStepLabel").textContent = step === "layout" ? "Step 1 of 2 \u00b7 Layout" : "Step 2 of 2 \u00b7 Record & export";
+  document.body.classList.toggle("stepLayout", step === "layout");
 }
 function resetRecordUI(){
   $("recCtlRow").hidden = true; $("exGoRow").hidden = false; $("exGo").disabled = false;
@@ -531,7 +534,7 @@ $("openStoryBtn").addEventListener("click", function(){ source = "manual"; openS
 $("storyBtnMap").addEventListener("click", function(){ source = "manual"; openStory(); });
 $("tlGo").addEventListener("click", function(){
   source = "manual";
-  waypoints = timelineToWaypoints(tl.imported);
+  waypoints = timelineToWaypoints(tl.imported); fitAllStops();
   orderSeq = waypoints.length;
   $("importView").hidden = true; map.resize(); renderAll();
   if (window.innerWidth <= 820){ document.body.classList.add("menuOpen"); $("menuBtn").setAttribute("aria-expanded", "true"); }
@@ -770,7 +773,7 @@ var FONTS = {
   sans: { label: "Sans", css: FONT }, serif: { label: "Serif", css: 'Georgia, "Times New Roman", serif' }, mono: { label: "Mono", css: 'ui-monospace, "SF Mono", Menlo, Consolas, monospace' },
   display: { label: "Display", css: 'Impact, "Arial Black", sans-serif' }, script: { label: "Script", css: '"Brush Script MT", "Snell Roundhand", "Segoe Script", cursive' }
 };
-var texts = [], txSeq = 0, selId = null, boxes = {}, brand = { id: "brand", text: BRAND_TEXT, font: "sans", size: 34, color: "#ffffff", bold: true, italic: false, underline: false, on: true, locked: true, x: 0.5, y: 0.9 };
+var texts = [], txSeq = 0, selId = null, boxes = {}, brand = { id: "brand", text: BRAND_TEXT, font: "sans", size: 34, color: "#ffffff", bold: true, italic: false, underline: false, on: true, locked: true, x: 0.5, y: 0.95 };
 $("txFont").innerHTML = Object.keys(FONTS).map(function(k){ return '<option value="' + k + '">' + FONTS[k].label + "</option>"; }).join("");
 function allItems(){ return texts.concat([brand]); }
 function itemById(id){ var a = allItems(); for (var i = 0; i < a.length; i++) if (a[i].id === id) return a[i]; return null; }
