@@ -96,6 +96,7 @@
   .storyPanel{width:320px; display:flex; flex-direction:column; gap:12px; max-height:100%; overflow-y:auto;}
   .storyPanel h2{margin:0; font-size:16px;} .spHead{display:flex; justify-content:space-between; align-items:center;}
   #spProgWrap{display:flex; gap:8px; align-items:center;} #spProgWrap progress{flex:1; height:14px;}
+  .spin{width:14px; height:14px; flex-shrink:0; border:2px solid rgba(127,127,127,.3); border-top-color:currentColor; border-radius:50%; display:inline-block; animation:tmspin .7s linear infinite;} @keyframes tmspin{to{transform:rotate(360deg);}}
   .mapBtn,#backdrop{display:none;}
   .storyPanel label{color:#c9cfdb;} .storyPanel .hint{color:#98a1b3;}
   .storyPanel button{background:#161b26; border-color:#2a3242; color:#e8ebf2;} .storyPanel button.primary{background:var(--accent); border-color:var(--accent); color:#fff;}
@@ -259,6 +260,7 @@
       <label for="spMusic">Background music</label><select id="spMusic"></select>
       <p class="hint" id="spMusicHint"></p>
       <div id="spMusicTrim" hidden>
+        <div class="row"><button id="spMusicPreview" type="button" aria-pressed="false">Preview</button></div>
         <label for="spMusicStart">Start the song at <span id="spMusicStartV">0:00</span></label>
         <input type="range" id="spMusicStart" min="0" max="0" step="1" value="0">
         <div class="chk"><input type="checkbox" id="spMusicLoop" checked><label for="spMusicLoop">Loop the song to fill the whole video</label></div>
@@ -269,7 +271,7 @@
       <div id="optImg" hidden><label for="imgWhich">Image of</label><select id="imgWhich"><option value="now">Current preview frame</option><option value="final">Final overview of all routes</option><option value="card">Summary card</option></select></div>
       <div class="row" id="exGoRow"><button class="primary" id="exGo" type="button">Export</button><button id="spGifCancel" type="button" hidden>Cancel</button></div>
       <div class="row" id="recCtlRow" hidden><button id="spRecPause" type="button" aria-pressed="false">Pause</button><button id="spRecStop" type="button">Stop</button></div>
-      <div id="spProgWrap" hidden><progress id="spProg" max="100" value="0"></progress><span id="spProgTxt">0%</span></div>
+      <div id="spProgWrap" hidden><span id="spProgSpin" class="spin" hidden aria-hidden="true"></span><progress id="spProg" max="100" value="0"></progress><span id="spProgTxt">0%</span></div>
       <button id="spJson" type="button">Download story data (.json) for the MP4 script</button>
       <p class="hint" id="exHint">Video records in real time in the format picked above - keep the tab visible. For a guaranteed 1080&times;1920 MP4 regardless of browser, download the story data and run <code>export-video.mjs</code>.</p>
       <div id="spStatus" role="status" aria-live="polite"></div>
@@ -1295,8 +1297,10 @@ function setStudioStep(step){
 }
 function resetRecordUI(){
   $("recCtlRow").hidden = true; $("exGoRow").hidden = false; $("exGo").disabled = false;
-  $("spProgWrap").hidden = true; $("spRecPause").textContent = "Pause"; $("spRecPause").setAttribute("aria-pressed", "false");
-  $("exFormat").disabled = false; $("spVideoFormat").disabled = false; $("spSpeed").disabled = false; $("spMusic").disabled = false; $("spMusicStart").disabled = false; $("spMusicLoop").disabled = false;
+  $("spProgWrap").hidden = true; $("spProgSpin").hidden = true; $("spRecPause").textContent = "Pause"; $("spRecPause").setAttribute("aria-pressed", "false");
+  $("spRecPause").disabled = false; $("spRecStop").disabled = false;
+  $("exFormat").disabled = false; $("spVideoFormat").disabled = false; $("spSpeed").disabled = false; $("spMusic").disabled = false; $("spMusicStart").disabled = false; $("spMusicLoop").disabled = false; $("spMusicPreview").disabled = false;
+  $("spPlay").disabled = false; $("spRestart").disabled = false; $("spScrub").disabled = false;
 }
 function backToMap(){ if (storyHist){ storyHist = false; try { history.back(); return; } catch (e) {} } closeStory(); }
 window.addEventListener("popstate", function(){ storyHist = false; closeStory(); });
@@ -1396,6 +1400,13 @@ function onMusicChange(){
 $("spMusic").addEventListener("change", onMusicChange);
 $("spMusicStart").addEventListener("input", function(){ $("spMusicStartV").textContent = fmtMin($("spMusicStart").value); });
 $("spMusicStart").addEventListener("change", function(){ if (!playing) seekMusicToStart(); });
+$("spMusicPreview").addEventListener("click", function(){
+  var a = $("musicPlayer");
+  if (a.src && !a.paused){ pauseMusic(); return; }
+  seekMusicToStart(); playMusic();
+});
+$("musicPlayer").addEventListener("play", function(){ $("spMusicPreview").textContent = "Pause preview"; $("spMusicPreview").setAttribute("aria-pressed", "true"); });
+$("musicPlayer").addEventListener("pause", function(){ $("spMusicPreview").textContent = "Preview"; $("spMusicPreview").setAttribute("aria-pressed", "false"); });
 $("musicPlayer").addEventListener("timeupdate", function(){
   var a = $("musicPlayer");
   if ($("spMusicLoop").checked && a.duration && a.currentTime >= a.duration - 0.15) a.currentTime = +$("spMusicStart").value || 0;
@@ -1448,7 +1459,8 @@ function startRecording(){
     $("spStatus").textContent = "Saved traweller-story." + ext + (ext === "webm" ? " (WebM - use the MP4 script for MP4)." : "."); resetRecordUI();
   };
   recording = { rec: rec, paused: false }; $("exGoRow").hidden = true; $("recCtlRow").hidden = false; $("spRecPause").textContent = "Pause"; $("spRecPause").setAttribute("aria-pressed", "false");
-  $("exFormat").disabled = true; $("spVideoFormat").disabled = true; $("spSpeed").disabled = true; $("spMusic").disabled = true; $("spMusicStart").disabled = true; $("spMusicLoop").disabled = true;
+  $("exFormat").disabled = true; $("spVideoFormat").disabled = true; $("spSpeed").disabled = true; $("spMusic").disabled = true; $("spMusicStart").disabled = true; $("spMusicLoop").disabled = true; $("spMusicPreview").disabled = true;
+  $("spPlay").disabled = true; $("spRestart").disabled = true; $("spScrub").disabled = true;
   $("spProgWrap").hidden = false; setProg(0, "0:00 / " + fmtTime(story.total));
   $("spStatus").textContent = fellBack + "Recording in real time - keep this tab visible until it finishes.";
   pause(); tNow = 0; render(0); seekMusicToStart(); rec.start(); play();
@@ -1500,7 +1512,13 @@ function startGif(){
     .catch(function(e){ $("spStatus").textContent = e.message === "cancelled" ? "GIF export cancelled." : "GIF export failed: " + e.message; })
     .then(function(){ gifUi(false); if (story && !$("storyModal").hidden) render(tNow); });
 }
-function finishRecording(){ var r = recording; recording = null; setTimeout(function(){ try { r.rec.stop(); } catch (e) {} }, 600); }
+function finishRecording(){
+  var r = recording; recording = null;
+  $("spRecPause").disabled = true; $("spRecStop").disabled = true;
+  $("spProgSpin").hidden = false; setProg(100, "Finishing up your video\u2026");
+  $("spStatus").textContent = "Finishing up - almost done, keep this tab open.";
+  setTimeout(function(){ try { r.rec.stop(); } catch (e) {} }, 600);
+}
 
 
 // ---------------------------------------------------------------- studio look: title, India boundary, frame

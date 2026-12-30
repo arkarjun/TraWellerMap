@@ -520,8 +520,10 @@ function setStudioStep(step){
 }
 function resetRecordUI(){
   $("recCtlRow").hidden = true; $("exGoRow").hidden = false; $("exGo").disabled = false;
-  $("spProgWrap").hidden = true; $("spRecPause").textContent = "Pause"; $("spRecPause").setAttribute("aria-pressed", "false");
-  $("exFormat").disabled = false; $("spVideoFormat").disabled = false; $("spSpeed").disabled = false; $("spMusic").disabled = false; $("spMusicStart").disabled = false; $("spMusicLoop").disabled = false;
+  $("spProgWrap").hidden = true; $("spProgSpin").hidden = true; $("spRecPause").textContent = "Pause"; $("spRecPause").setAttribute("aria-pressed", "false");
+  $("spRecPause").disabled = false; $("spRecStop").disabled = false;
+  $("exFormat").disabled = false; $("spVideoFormat").disabled = false; $("spSpeed").disabled = false; $("spMusic").disabled = false; $("spMusicStart").disabled = false; $("spMusicLoop").disabled = false; $("spMusicPreview").disabled = false;
+  $("spPlay").disabled = false; $("spRestart").disabled = false; $("spScrub").disabled = false;
 }
 function backToMap(){ if (storyHist){ storyHist = false; try { history.back(); return; } catch (e) {} } closeStory(); }
 window.addEventListener("popstate", function(){ storyHist = false; closeStory(); });
@@ -621,6 +623,13 @@ function onMusicChange(){
 $("spMusic").addEventListener("change", onMusicChange);
 $("spMusicStart").addEventListener("input", function(){ $("spMusicStartV").textContent = fmtMin($("spMusicStart").value); });
 $("spMusicStart").addEventListener("change", function(){ if (!playing) seekMusicToStart(); });
+$("spMusicPreview").addEventListener("click", function(){
+  var a = $("musicPlayer");
+  if (a.src && !a.paused){ pauseMusic(); return; }
+  seekMusicToStart(); playMusic();
+});
+$("musicPlayer").addEventListener("play", function(){ $("spMusicPreview").textContent = "Pause preview"; $("spMusicPreview").setAttribute("aria-pressed", "true"); });
+$("musicPlayer").addEventListener("pause", function(){ $("spMusicPreview").textContent = "Preview"; $("spMusicPreview").setAttribute("aria-pressed", "false"); });
 $("musicPlayer").addEventListener("timeupdate", function(){
   var a = $("musicPlayer");
   if ($("spMusicLoop").checked && a.duration && a.currentTime >= a.duration - 0.15) a.currentTime = +$("spMusicStart").value || 0;
@@ -673,7 +682,8 @@ function startRecording(){
     $("spStatus").textContent = "Saved traweller-story." + ext + (ext === "webm" ? " (WebM - use the MP4 script for MP4)." : "."); resetRecordUI();
   };
   recording = { rec: rec, paused: false }; $("exGoRow").hidden = true; $("recCtlRow").hidden = false; $("spRecPause").textContent = "Pause"; $("spRecPause").setAttribute("aria-pressed", "false");
-  $("exFormat").disabled = true; $("spVideoFormat").disabled = true; $("spSpeed").disabled = true; $("spMusic").disabled = true; $("spMusicStart").disabled = true; $("spMusicLoop").disabled = true;
+  $("exFormat").disabled = true; $("spVideoFormat").disabled = true; $("spSpeed").disabled = true; $("spMusic").disabled = true; $("spMusicStart").disabled = true; $("spMusicLoop").disabled = true; $("spMusicPreview").disabled = true;
+  $("spPlay").disabled = true; $("spRestart").disabled = true; $("spScrub").disabled = true;
   $("spProgWrap").hidden = false; setProg(0, "0:00 / " + fmtTime(story.total));
   $("spStatus").textContent = fellBack + "Recording in real time - keep this tab visible until it finishes.";
   pause(); tNow = 0; render(0); seekMusicToStart(); rec.start(); play();
@@ -725,7 +735,13 @@ function startGif(){
     .catch(function(e){ $("spStatus").textContent = e.message === "cancelled" ? "GIF export cancelled." : "GIF export failed: " + e.message; })
     .then(function(){ gifUi(false); if (story && !$("storyModal").hidden) render(tNow); });
 }
-function finishRecording(){ var r = recording; recording = null; setTimeout(function(){ try { r.rec.stop(); } catch (e) {} }, 600); }
+function finishRecording(){
+  var r = recording; recording = null;
+  $("spRecPause").disabled = true; $("spRecStop").disabled = true;
+  $("spProgSpin").hidden = false; setProg(100, "Finishing up your video\u2026");
+  $("spStatus").textContent = "Finishing up - almost done, keep this tab open.";
+  setTimeout(function(){ try { r.rec.stop(); } catch (e) {} }, 600);
+}
 
 
 // ---------------------------------------------------------------- studio look: title, India boundary, frame
