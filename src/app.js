@@ -589,9 +589,20 @@ $("spJson").addEventListener("click", function(){
   a.href = URL.createObjectURL(blob); a.download = "traweller-story.json"; a.click(); setTimeout(function(){ URL.revokeObjectURL(a.href); }, 2000);
   $("spStatus").textContent = "Saved traweller-story.json (only the cleaned, home-hidden routes, no frame image). Run export-video.mjs on it for a true MP4.";
 });
-function pickMimeFor(fmt){
-  var mp4c = ["video/mp4;codecs=avc1.42E01E", "video/mp4;codecs=h264", "video/mp4"];
-  var webmc = ["video/webm;codecs=vp9", "video/webm;codecs=vp8", "video/webm"];
+function pickMimeFor(fmt, wantsAudio){
+  // A codec string with no audio codec (e.g. "vp8" alone) is accepted by
+  // MediaRecorder.isTypeSupported and by `new MediaRecorder(...)` in some
+  // browsers (Chrome) even when the stream also carries an audio track, but
+  // Firefox rejects it at rec.start() with "An audio track cannot be
+  // recorded". When audio will be included, prefer a codec string that
+  // declares it, falling back to the bare container (letting the browser
+  // choose compatible codecs for every track) rather than a video-only string.
+  var mp4c = wantsAudio
+    ? ["video/mp4;codecs=avc1.42E01E,mp4a.40.2", "video/mp4;codecs=h264,aac", "video/mp4"]
+    : ["video/mp4;codecs=avc1.42E01E", "video/mp4;codecs=h264", "video/mp4"];
+  var webmc = wantsAudio
+    ? ["video/webm;codecs=vp9,opus", "video/webm;codecs=vp8,opus", "video/webm"]
+    : ["video/webm;codecs=vp9", "video/webm;codecs=vp8", "video/webm"];
   var c = fmt === "webm" ? webmc : mp4c;
   for (var i = 0; i < c.length; i++) if (window.MediaRecorder && MediaRecorder.isTypeSupported(c[i])) return c[i];
   return "";
@@ -677,15 +688,17 @@ function startRecording(){
   if (!story) { $("spStatus").textContent = "No story to record yet - add stops first."; return; }
   if (recording){ $("spStatus").textContent = "Already recording."; return; }
   if (!window.MediaRecorder || !$("storyCanvas").captureStream){ $("spStatus").textContent = "This browser can't record canvas video. Use the MP4 script instead."; return; }
-  var wantFmt = $("spVideoFormat").value, mime = pickMimeFor(wantFmt), fellBack = "";
-  if (!mime){ var other = wantFmt === "mp4" ? "webm" : "mp4"; mime = pickMimeFor(other);
+  var wantFmt = $("spVideoFormat").value;
+  var musicTrack = currentMusic(), wantsAudio = !!musicTrack.file;
+  var mime = pickMimeFor(wantFmt, wantsAudio), fellBack = "";
+  if (!mime){ var other = wantFmt === "mp4" ? "webm" : "mp4"; mime = pickMimeFor(other, wantsAudio);
     if (!mime){ $("spStatus").textContent = "This browser can't record video. Use the MP4 script instead."; return; }
     fellBack = wantFmt.toUpperCase() + " isn't supported here - recording " + other.toUpperCase() + " instead. ";
   }
   var videoStream, stream, chunks = [], rec, recOpts = mime ? { mimeType: mime, videoBitsPerSecond: 12000000 } : { videoBitsPerSecond: 12000000 };
   try {
     videoStream = $("storyCanvas").captureStream(30); stream = videoStream;
-    var musicTrack = currentMusic(), usedAudio = false;
+    var usedAudio = false;
     if (musicTrack.file){
       try {
         ensureAudioGraph();
@@ -697,13 +710,19 @@ function startRecording(){
         }
       } catch (audioErr){ console.error("Audio routing for recording failed, continuing video-only:", audioErr); stream = videoStream; usedAudio = false; }
     }
+    if (wantsAudio && !usedAudio){
+      // The audio graph didn't come together after all - re-pick a video-only
+      // codec string so it matches the stream, which now has no audio track.
+      var videoOnlyMime = pickMimeFor(wantFmt, false);
+      if (videoOnlyMime){ mime = videoOnlyMime; recOpts = { mimeType: mime, videoBitsPerSecond: 12000000 }; }
+    }
     try {
       rec = new MediaRecorder(stream, recOpts);
     } catch (recErr){
       if (usedAudio){
         console.error("MediaRecorder rejected the combined audio+video stream, retrying video-only:", recErr);
-        stream = videoStream;
-        rec = new MediaRecorder(stream, recOpts);
+        stream = videoStream; usedAudio = false;
+        rec = new MediaRecorder(stream, { mimeType: pickMimeFor(wantFmt, false) || mime, videoBitsPerSecond: 12000000 });
         fellBack += "Background music couldn't be included in this browser - recording video only. ";
       } else { throw recErr; }
     }
