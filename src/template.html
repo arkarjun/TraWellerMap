@@ -2,10 +2,19 @@
 <html lang="en">
 <head>
 <meta charset="UTF-8">
-<!-- Pins relative asset paths (icons, music) to the real deployment, so the
-     page works identically whether loaded directly or proxied through
-     another domain, with or without a trailing slash. -->
-<base href="https://arkarjun.github.io/TraWellerMap/">
+<!-- Relative asset paths (icons, music) resolve against the current URL's
+     path. When proxied without a trailing slash (e.g. labs.geominds.in/
+     TraWellerMap), that path resolves one level too high and 404s. Fix it
+     by normalizing the path in place (same origin, no reload) before any
+     relative resource is requested, rather than pointing assets at a
+     different origin - that would taint the canvas and break recording. -->
+<script>
+(function(){
+  if (location.pathname && !location.pathname.endsWith("/")) {
+    history.replaceState(null, "", location.pathname + "/" + location.search + location.hash);
+  }
+})();
+</script>
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>TraWeller Map - travel route maps, GIFs and story videos</title>
 <meta name="description" content="TraWeller Map turns your travel stops or Google Timeline into a route map, GIF or 9:16 story video. Free, runs in your browser.">
