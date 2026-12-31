@@ -15,6 +15,32 @@
   }
 })();
 </script>
+<!-- Temporary diagnostic: surface any uncaught error or rejected promise onto
+     the on-screen status line, so a failure that would otherwise be silent
+     (no console on a phone) is visible. Only writes if nothing else already
+     reported an error this load; safe to remove once the record/export bug
+     on mobile private browsing is pinned down. -->
+<script>
+(function(){
+  var reported = false;
+  function report(msg){
+    if (reported) return; reported = true;
+    try {
+      var el = document.getElementById("spStatus");
+      if (el) el.textContent = "Unexpected error: " + msg;
+    } catch (e) {}
+  }
+  window.addEventListener("error", function(e){
+    var msg = (e.error && (e.error.message || String(e.error))) || e.message || "unknown error";
+    report(msg);
+  });
+  window.addEventListener("unhandledrejection", function(e){
+    var r = e.reason;
+    var msg = (r && (r.message || String(r))) || "unknown rejection";
+    report(msg);
+  });
+})();
+</script>
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>TraWeller Map - travel route maps, GIFs and story videos</title>
 <meta name="description" content="TraWeller Map turns your travel stops or Google Timeline into a route map, GIF or 9:16 story video. Free, runs in your browser.">

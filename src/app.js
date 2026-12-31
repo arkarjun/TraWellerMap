@@ -674,7 +674,7 @@ function playMusic(){
 function pauseMusic(){ $("musicPlayer").pause(); }
 function seekMusicToStart(){ var a = $("musicPlayer"); if (a.src) a.currentTime = +$("spMusicStart").value || 0; }
 function startRecording(){
-  if (!story) return;
+  if (!story) { $("spStatus").textContent = "No story to record yet - add stops first."; return; }
   if (recording){ $("spStatus").textContent = "Already recording."; return; }
   if (!window.MediaRecorder || !$("storyCanvas").captureStream){ $("spStatus").textContent = "This browser can't record canvas video. Use the MP4 script instead."; return; }
   var wantFmt = $("spVideoFormat").value, mime = pickMimeFor(wantFmt), fellBack = "";
