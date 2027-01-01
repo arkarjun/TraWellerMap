@@ -125,7 +125,7 @@ button.btn:disabled{opacity:.5;}
 .mapFloat{position:absolute; top:max(10px, env(safe-area-inset-top)); right:10px; display:flex; flex-direction:column; gap:8px; z-index:3;}
 .mapFloatBtn{width:38px; height:38px; border-radius:11px; background:rgba(22,27,38,.85); border:1px solid rgba(255,255,255,.1); backdrop-filter:blur(6px); display:flex; align-items:center; justify-content:center; color:var(--text); cursor:pointer;}
 .mapFloatBtn.active{background:var(--accent); border-color:var(--accent);}
-.mapFloatPill{position:absolute; top:max(10px, env(safe-area-inset-top)); left:10px; max-width:58%; background:rgba(22,27,38,.85); backdrop-filter:blur(6px); border:1px solid rgba(255,255,255,.1); border-radius:10px; padding:7px 11px; font-size:11.5px; font-weight:600; color:var(--text); display:flex; align-items:center; gap:6px; z-index:3; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;}
+.mapFloatPill{appearance:none; -webkit-appearance:none; font-family:inherit; cursor:pointer; position:absolute; top:max(10px, env(safe-area-inset-top)); left:10px; max-width:58%; background:rgba(22,27,38,.85); backdrop-filter:blur(6px); border:1px solid rgba(255,255,255,.1); border-radius:10px; padding:7px 11px; font-size:11.5px; font-weight:600; color:var(--text); display:flex; align-items:center; gap:6px; z-index:3; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;}
 .mapFloatPill .icon{font-size:15px; color:var(--accent-light); flex-shrink:0;}
 /* checkbox-as-icon-toggle: the real input stays, just visually hidden and re-skinned via its label */
 .chkIconBtn{position:relative;}
@@ -268,10 +268,10 @@ body.tmTabsOn #storyModal{inset:0 0 54px 0;}
 <div id="mapWrap">
   <div id="map"></div>
 
-  <div class="mapFloatPill" id="mapStylePillRow" title="Map style"><span class="material-symbols-rounded icon">palette</span><span id="mapStylePillLabel">Style</span></div>
+  <button type="button" class="mapFloatPill" id="mapStylePillRow" title="Map style" aria-label="Map style"><span class="material-symbols-rounded icon" aria-hidden="true">palette</span><span id="mapStylePillLabel">Style</span></button>
   <div class="mapFloat">
-    <label class="chkIconBtn mapFloatBtn" id="terrainFloatBtn" title="3D terrain"><input type="checkbox" id="terrainChk" checked><span class="material-symbols-rounded icon icon-fill">view_in_ar</span></label>
-    <button class="mapFloatBtn" id="clickModeFloatBtn" title="Tap the map to add a stop"><span class="material-symbols-rounded icon">add_location_alt</span></button>
+    <label class="chkIconBtn mapFloatBtn" id="terrainFloatBtn" title="3D terrain"><input type="checkbox" id="terrainChk" checked aria-label="3D terrain"><span class="material-symbols-rounded icon icon-fill" aria-hidden="true">view_in_ar</span></label>
+    <button class="mapFloatBtn" id="clickModeFloatBtn" title="Tap the map to add a stop" aria-label="Tap the map to add a stop"><span class="material-symbols-rounded icon" aria-hidden="true">add_location_alt</span></button>
   </div>
   <!-- the real style select app.js populates and binds to - kept for correctness, represented above by the pill -->
   <select id="basemapSel" hidden></select>
@@ -318,7 +318,7 @@ body.tmTabsOn #storyModal{inset:0 0 54px 0;}
       <button class="btn" id="clearBtn" type="button" style="flex:1;">Clear all</button>
     </div>
     <div style="padding:0 16px 14px;">
-      <button class="btn" id="changeSrc" type="button" style="width:100%;"><span class="material-symbols-rounded icon" style="font-size:15px; vertical-align:-3px;">cloud_upload</span>&nbsp; Import Timeline instead</button>
+      <button class="btn" id="changeSrc" type="button" style="width:100%;"><span class="material-symbols-rounded icon" style="font-size:15px; vertical-align:-3px;" aria-hidden="true">cloud_upload</span>&nbsp; Import Timeline instead</button>
     </div>
   </div>
 </div>
@@ -354,8 +354,8 @@ body.tmTabsOn #storyModal{inset:0 0 54px 0;}
     <h1 id="startTitle">TraWeller Map</h1>
     <p>Turn your journey into a route map, a GIF or a 9:16 story video. Everything runs in your browser. How do you want to start?</p>
     <div class="startCards">
-      <button class="startCard" id="startManual" type="button"><span class="material-symbols-rounded si">edit</span><span><strong>Enter manually</strong><span class="d">Add stops with place, mode of transport and date.</span></span></button>
-      <button class="startCard" id="startTimeline" type="button"><span class="material-symbols-rounded si">cloud_upload</span><span><strong>Import Google Timeline</strong><span class="d">Upload your Timeline .json. Trips are cleaned and your home is hidden.</span></span></button>
+      <button class="startCard" id="startManual" type="button"><span class="material-symbols-rounded si" aria-hidden="true">edit</span><span><strong>Enter manually</strong><span class="d">Add stops with place, mode of transport and date.</span></span></button>
+      <button class="startCard" id="startTimeline" type="button"><span class="material-symbols-rounded si" aria-hidden="true">cloud_upload</span><span><strong>Import Google Timeline</strong><span class="d">Upload your Timeline .json. Trips are cleaned and your home is hidden.</span></span></button>
     </div>
   </div>
 </div>
@@ -363,7 +363,7 @@ body.tmTabsOn #storyModal{inset:0 0 54px 0;}
 <!-- ================= Studio (#storyModal) = Layout + Record screens, Snapseed-style ================= -->
 <div id="storyModal" role="dialog" aria-modal="true" aria-label="TraWeller Map studio" hidden>
   <div class="storyBar">
-    <button id="storyBack" type="button"><span class="material-symbols-rounded icon">arrow_back</span><span style="position:absolute; width:1px; height:1px; overflow:hidden;">Back to editor</span></button>
+    <button id="storyBack" type="button"><span class="material-symbols-rounded icon" aria-hidden="true">arrow_back</span><span style="position:absolute; width:1px; height:1px; overflow:hidden;">Back to editor</span></button>
     <span id="studioStepLabel"></span>
     <span class="barTitle">TraWeller Map studio (9:16)</span>
   </div>
@@ -376,9 +376,9 @@ body.tmTabsOn #storyModal{inset:0 0 54px 0;}
         <div class="playRow">
           <input type="range" id="spScrub" min="0" max="100" step="0.01" value="0" aria-label="Timeline position">
           <div class="playBtns">
-            <button class="roundBtn" id="spPlay" type="button" aria-pressed="false"><span class="material-symbols-rounded icon icon-fill">play_arrow</span></button>
+            <button class="roundBtn" id="spPlay" type="button" aria-pressed="false" aria-label="Play"><span class="material-symbols-rounded icon icon-fill" aria-hidden="true">play_arrow</span></button>
             <span id="spTime">0:00 / 0:00</span>
-            <button class="roundBtn" id="spRestart" type="button"><span class="material-symbols-rounded icon">refresh</span></button>
+            <button class="roundBtn" id="spRestart" type="button" aria-label="Restart"><span class="material-symbols-rounded icon" aria-hidden="true">refresh</span></button>
           </div>
         </div>
       </div>
@@ -388,28 +388,28 @@ body.tmTabsOn #storyModal{inset:0 0 54px 0;}
       <div id="stepLayout">
         <div class="toolZone">
           <div class="toolIcons" id="layoutIcons">
-            <button class="toolBtn" data-panel="lp-style" type="button"><span class="material-symbols-rounded icon">palette</span>Style</button>
-            <button class="toolBtn" data-panel="lp-3d" type="button"><span class="material-symbols-rounded icon">view_in_ar</span>3D</button>
-            <button class="toolBtn" data-panel="lp-text" type="button"><span class="material-symbols-rounded icon">text_fields</span>Text</button>
-            <button class="toolBtn" data-panel="lp-frame" type="button"><span class="material-symbols-rounded icon">image</span>Frame</button>
-            <button class="toolBtn" data-panel="lp-title" type="button"><span class="material-symbols-rounded icon">label</span>Title</button>
+            <button class="toolBtn" data-panel="lp-style" type="button"><span class="material-symbols-rounded icon" aria-hidden="true">palette</span>Style</button>
+            <button class="toolBtn" data-panel="lp-3d" type="button"><span class="material-symbols-rounded icon" aria-hidden="true">view_in_ar</span>3D</button>
+            <button class="toolBtn" data-panel="lp-text" type="button"><span class="material-symbols-rounded icon" aria-hidden="true">text_fields</span>Text</button>
+            <button class="toolBtn" data-panel="lp-frame" type="button"><span class="material-symbols-rounded icon" aria-hidden="true">image</span>Frame</button>
+            <button class="toolBtn" data-panel="lp-title" type="button"><span class="material-symbols-rounded icon" aria-hidden="true">label</span>Title</button>
           </div>
 
           <div class="ctrlBar" id="lp-style">
-            <div class="ctrlHead"><button class="closeTool"><span class="material-symbols-rounded icon">close</span></button><span class="tag">Map style</span><button class="ok closeTool"><span class="material-symbols-rounded icon">check</span></button></div>
+            <div class="ctrlHead"><button class="closeTool" aria-label="Close"><span class="material-symbols-rounded icon" aria-hidden="true">close</span></button><span class="tag">Map style</span><button class="ok closeTool" aria-label="Done"><span class="material-symbols-rounded icon" aria-hidden="true">check</span></button></div>
             <div class="chipRow" id="spBaseChips"></div>
-            <div class="ctrlRow"><span class="material-symbols-rounded icon ctrlIco">dark_mode</span><input type="range" id="spDark" min="0" max="90" value="25"></div>
+            <div class="ctrlRow"><span class="material-symbols-rounded icon ctrlIco" aria-hidden="true">dark_mode</span><input type="range" id="spDark" min="0" max="90" value="25"></div>
             <select id="spBase" hidden></select>
           </div>
 
           <div class="ctrlBar" id="lp-3d">
-            <div class="ctrlHead"><button class="closeTool"><span class="material-symbols-rounded icon">close</span></button><span class="tag">3D &amp; overlays</span><button class="ok closeTool"><span class="material-symbols-rounded icon">check</span></button></div>
+            <div class="ctrlHead"><button class="closeTool" aria-label="Close"><span class="material-symbols-rounded icon" aria-hidden="true">close</span></button><span class="tag">3D &amp; overlays</span><button class="ok closeTool" aria-label="Done"><span class="material-symbols-rounded icon" aria-hidden="true">check</span></button></div>
             <div class="toggleRow"><span>3D terrain</span><input type="checkbox" id="spTerrain" checked></div>
             <div class="toggleRow"><span>India boundary (DataMeet)</span><input type="checkbox" id="indiaBoundaryChk"></div>
           </div>
 
           <div class="ctrlBar" id="lp-text">
-            <div class="ctrlHead"><button class="closeTool"><span class="material-symbols-rounded icon">close</span></button><span class="tag">Text</span><button class="ok closeTool"><span class="material-symbols-rounded icon">check</span></button></div>
+            <div class="ctrlHead"><button class="closeTool" aria-label="Close"><span class="material-symbols-rounded icon" aria-hidden="true">close</span></button><span class="tag">Text</span><button class="ok closeTool" aria-label="Done"><span class="material-symbols-rounded icon" aria-hidden="true">check</span></button></div>
             <div style="display:flex; align-items:center; gap:6px;">
               <ul id="txList" aria-label="Text items"></ul>
               <button id="txAdd" type="button" title="Add text">+</button>
@@ -435,14 +435,14 @@ body.tmTabsOn #storyModal{inset:0 0 54px 0;}
           </div>
 
           <div class="ctrlBar" id="lp-frame">
-            <div class="ctrlHead"><button class="closeTool"><span class="material-symbols-rounded icon">close</span></button><span class="tag">Frame overlay</span><button class="ok closeTool"><span class="material-symbols-rounded icon">check</span></button></div>
+            <div class="ctrlHead"><button class="closeTool" aria-label="Close"><span class="material-symbols-rounded icon" aria-hidden="true">close</span></button><span class="tag">Frame overlay</span><button class="ok closeTool" aria-label="Done"><span class="material-symbols-rounded icon" aria-hidden="true">check</span></button></div>
             <label for="frameInput" class="hint">PNG or SVG, drawn over every frame</label>
             <input type="file" id="frameInput" accept="image/png,image/svg+xml">
             <div class="framePreviewRow" id="framePreviewRow" style="display:none;"><img id="frameThumb" alt="Frame preview"><span id="frameName"></span><button class="btn" id="removeFrameBtn" type="button">Remove</button></div>
           </div>
 
           <div class="ctrlBar" id="lp-title">
-            <div class="ctrlHead"><button class="closeTool"><span class="material-symbols-rounded icon">close</span></button><span class="tag">Map title</span><button class="ok closeTool"><span class="material-symbols-rounded icon">check</span></button></div>
+            <div class="ctrlHead"><button class="closeTool" aria-label="Close"><span class="material-symbols-rounded icon" aria-hidden="true">close</span></button><span class="tag">Map title</span><button class="ok closeTool" aria-label="Done"><span class="material-symbols-rounded icon" aria-hidden="true">check</span></button></div>
             <input type="text" id="titleInput" placeholder="e.g. My 2026 in motion">
           </div>
         </div>
@@ -455,12 +455,12 @@ body.tmTabsOn #storyModal{inset:0 0 54px 0;}
         <button id="toLayoutBtn" type="button" style="position:absolute; width:1px; height:1px; opacity:0; pointer-events:none;"></button>
         <div class="toolZone">
           <div class="toolIcons" id="recordIcons">
-            <button class="toolBtn" data-panel="rp-music" type="button"><span class="material-symbols-rounded icon">music_note</span>Music</button>
-            <button class="toolBtn" data-panel="rp-format" type="button"><span class="material-symbols-rounded icon">movie</span>Format</button>
+            <button class="toolBtn" data-panel="rp-music" type="button"><span class="material-symbols-rounded icon" aria-hidden="true">music_note</span>Music</button>
+            <button class="toolBtn" data-panel="rp-format" type="button"><span class="material-symbols-rounded icon" aria-hidden="true">movie</span>Format</button>
           </div>
 
           <div class="ctrlBar" id="rp-music">
-            <div class="ctrlHead"><button class="closeTool"><span class="material-symbols-rounded icon">close</span></button><span class="tag">Background music</span><button class="ok closeTool"><span class="material-symbols-rounded icon">check</span></button></div>
+            <div class="ctrlHead"><button class="closeTool" aria-label="Close"><span class="material-symbols-rounded icon" aria-hidden="true">close</span></button><span class="tag">Background music</span><button class="ok closeTool" aria-label="Done"><span class="material-symbols-rounded icon" aria-hidden="true">check</span></button></div>
             <div class="chipRow" id="spMusicChips"></div>
             <p class="hint" id="spMusicHint" style="padding:0 16px;"></p>
             <div id="spMusicTrim" hidden style="padding:0 16px;">
@@ -474,7 +474,7 @@ body.tmTabsOn #storyModal{inset:0 0 54px 0;}
           </div>
 
           <div class="ctrlBar" id="rp-format">
-            <div class="ctrlHead"><button class="closeTool"><span class="material-symbols-rounded icon">close</span></button><span class="tag">Export format</span><button class="ok closeTool"><span class="material-symbols-rounded icon">check</span></button></div>
+            <div class="ctrlHead"><button class="closeTool" aria-label="Close"><span class="material-symbols-rounded icon" aria-hidden="true">close</span></button><span class="tag">Export format</span><button class="ok closeTool" aria-label="Done"><span class="material-symbols-rounded icon" aria-hidden="true">check</span></button></div>
             <div class="fmtRow" id="fmtPills">
               <button class="fmtPill active" data-val="video" type="button">Video</button>
               <button class="fmtPill" data-val="gif" type="button">GIF</button>
@@ -515,9 +515,9 @@ body.tmTabsOn #storyModal{inset:0 0 54px 0;}
 
 <!-- ================= persistent bottom tab bar (new - drives the real buttons above) ================= -->
 <div id="tmTabBar">
-  <button id="tmTabPlaces" type="button"><span class="material-symbols-rounded icon icon-fill">location_on</span>Places</button>
-  <button id="tmTabLayout" type="button"><span class="material-symbols-rounded icon">palette</span>Layout</button>
-  <button id="tmTabRecord" type="button"><span class="material-symbols-rounded icon">fiber_manual_record</span>Record</button>
+  <button id="tmTabPlaces" type="button"><span class="material-symbols-rounded icon icon-fill" aria-hidden="true">location_on</span>Places</button>
+  <button id="tmTabLayout" type="button"><span class="material-symbols-rounded icon" aria-hidden="true">palette</span>Layout</button>
+  <button id="tmTabRecord" type="button"><span class="material-symbols-rounded icon" aria-hidden="true">fiber_manual_record</span>Record</button>
 </div>
 
 <div id="storyMapHost" aria-hidden="true"></div>
