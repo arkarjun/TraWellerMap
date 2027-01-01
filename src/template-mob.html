@@ -1,0 +1,666 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<!-- Relative asset paths (icons, music) resolve against the current URL's
+     path. When proxied without a trailing slash, that path resolves one level
+     too high and 404s. Fix it by normalizing the path in place (same origin,
+     no reload) before any relative resource is requested. Identical to the
+     desktop template - kept unmodified. -->
+<script>
+(function(){
+  if (location.pathname && !location.pathname.endsWith("/")) {
+    history.replaceState(null, "", location.pathname + "/" + location.search + location.hash);
+  }
+})();
+</script>
+<!-- Temporary diagnostic: surface any uncaught error or rejected promise onto
+     the on-screen status line. Identical to the desktop template. -->
+<script>
+(function(){
+  var reported = false;
+  function report(msg){
+    if (reported) return; reported = true;
+    try {
+      var el = document.getElementById("spStatus");
+      if (el) el.textContent = "Unexpected error: " + msg;
+      var el2 = document.getElementById("status");
+      if (el2 && !el2.textContent) el2.textContent = "Unexpected error: " + msg;
+    } catch (e) {}
+  }
+  window.addEventListener("error", function(e){
+    var msg = (e.error && (e.error.message || String(e.error))) || e.message || "unknown error";
+    report(msg);
+  });
+  window.addEventListener("unhandledrejection", function(e){
+    var r = e.reason;
+    var msg = (r && (r.message || String(r))) || "unknown rejection";
+    report(msg);
+  });
+})();
+</script>
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<title>TraWeller Map - mobile</title>
+<meta name="description" content="TraWeller Map turns your travel stops or Google Timeline into a route map, GIF or 9:16 story video. Free, runs in your browser.">
+<script>
+(function(){
+  var allowedHosts = ["arkarjun.github.io", "labs.geominds.in"];
+  if (allowedHosts.indexOf(location.hostname) === -1) return;
+  var s = document.createElement("script");
+  s.async = true;
+  s.src = "//gc.zgo.at/count.js";
+  s.setAttribute("data-goatcounter", "https://trawellermap.goatcounter.com/count");
+  document.head.appendChild(s);
+})();
+</script>
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/maplibre-gl/4.7.1/maplibre-gl.css" />
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/material-symbols/rounded.css" />
+<style>
+/* ===================================================================
+   TraWeller Map - MOBILE build.
+   Every id below is required by the unmodified src/app.js - do not
+   rename or remove one without checking app.js's $() inventory first.
+   Visual language only changes here; all functional logic is untouched.
+=================================================================== */
+:root{
+  --bg:#0d111a; --panel:#161b26; --panel2:#1d2433; --border:#2a3242; --text:#e8ebf2;
+  --heading:#c9cfdb; --muted:#98a1b3; --accent:#2f6fed; --accent-light:#8fb4ff;
+  --accent-tint:rgba(47,111,237,.18); --danger:#ff6b6b; --warn:#f2b155; --radius:12px;
+}
+*{box-sizing:border-box;}
+[hidden]{display:none !important;}
+html,body{margin:0; height:100%; background:var(--bg); color:var(--text); font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif; color-scheme:dark;}
+body{height:100vh; height:100dvh; overflow:hidden; position:fixed; inset:0; width:100%;}
+button{font-family:inherit;}
+.icon{font-size:20px; vertical-align:middle; font-variation-settings:'FILL' 0,'wght' 400,'GRAD' 0,'opsz' 24; line-height:1;}
+.icon-fill{font-variation-settings:'FILL' 1,'wght' 500,'GRAD' 0,'opsz' 24;}
+
+/* permanently-hidden plumbing app.js binds to but this UI doesn't show directly */
+#backdrop, .mapBtn, #titleBar{display:none !important;}
+
+/* ---------- Start screen (#startModal is the real start flow) ---------- */
+#startModal{position:fixed; inset:0; z-index:6000; background:var(--bg); display:flex; align-items:center; justify-content:center; padding:20px;}
+#startModal[hidden]{display:none;}
+.startBox{width:100%; max-width:440px; display:flex; flex-direction:column; gap:10px;}
+.startBox h1{font-size:24px; margin:0 0 4px;}
+.startBox > p{margin:0 0 14px; color:var(--muted); font-size:13.5px; line-height:1.5;}
+.startCards{display:flex; flex-direction:column; gap:12px;}
+.startCard{display:flex; gap:12px; align-items:center; text-align:left; padding:16px; border:1px solid var(--border); border-radius:14px; background:var(--panel); color:var(--text);}
+.startCard .si{font-size:26px; color:var(--accent-light); flex-shrink:0;}
+.startCard strong{font-size:15px; display:block;}
+.startCard span.d{font-weight:400; color:var(--muted); font-size:12.5px; line-height:1.4; display:block; margin-top:2px;}
+
+/* ---------- Import Timeline screen (kept simple - secondary flow) ---------- */
+#importView{position:fixed; inset:0; z-index:4000; background:var(--bg); overflow-y:auto; padding:20px 16px 32px;}
+#importView[hidden]{display:none;}
+.impBox{width:100%; max-width:480px; margin:0 auto; display:flex; flex-direction:column; gap:12px;}
+.impBox h1{font-size:19px; margin:0;}
+.card{border:1px solid var(--border); border-radius:var(--radius); padding:13px; display:flex; flex-direction:column; gap:9px; background:var(--panel);}
+label{font-size:12.5px; font-weight:600; color:var(--heading);}
+input[type=text], input[type=number], input[type=date], select, textarea{
+  width:100%; padding:9px 10px; border:1px solid var(--border); border-radius:8px; font-size:14px; font-family:inherit;
+  background:var(--panel2); color:var(--text); color-scheme:dark;
+}
+input[type=file]{font-size:12.5px; color:var(--muted);}
+.row{display:flex; gap:8px;} .row > *{flex:1;}
+.chk{display:flex; align-items:center; gap:8px;} .chk input{width:auto; accent-color:var(--accent);} .chk label{font-weight:500; color:var(--text);}
+.hint{font-size:11.5px; color:var(--muted); line-height:1.4;} .hint.warn{color:var(--warn);}
+button.btn{padding:9px 12px; border-radius:9px; border:1px solid var(--border); background:var(--panel2); font-size:13px; font-weight:600; cursor:pointer; color:var(--text);}
+button.btn.primary{background:var(--accent); border-color:var(--accent); color:#fff;}
+button.btn:disabled{opacity:.5;}
+
+/* ---------- main app shell ---------- */
+#manualView{position:fixed; inset:0; display:flex; flex-direction:column;}
+#mapWrap{flex:1; min-height:0; position:relative; overflow:hidden;}
+#map{position:absolute; inset:0;}
+#attributionBar{position:absolute; bottom:0; left:0; right:0; z-index:5; text-align:center; padding:3px 8px; pointer-events:none;}
+#attributionBar span{display:inline-block; background:rgba(0,0,0,.45); padding:2px 8px; border-radius:4px; font-size:9.5px; color:rgba(255,255,255,.8); line-height:1.4; pointer-events:auto;}
+#attributionBar a{color:rgba(255,255,255,.8);}
+.stopPin{position:relative; width:22px; height:22px;}
+.stopPin .dot{display:flex; width:22px; height:22px; border-radius:50%; background:var(--accent); color:#fff; border:2px solid #fff; box-shadow:0 1px 4px rgba(0,0,0,.4); font-size:11px; font-weight:700; align-items:center; justify-content:center;}
+.placeLabel{position:absolute; left:28px; top:50%; transform:translateY(-50%); white-space:nowrap; background:rgba(255,255,255,.92); border:1px solid var(--border); border-radius:5px; padding:1px 6px; font-size:12px; font-weight:600; color:#1c1f26;}
+.modeMarker{width:44px; height:44px; object-fit:contain; filter:drop-shadow(0 0 3px #fff) drop-shadow(0 0 3px #fff); pointer-events:none;}
+
+/* floating controls over the map */
+.mapFloat{position:absolute; top:max(10px, env(safe-area-inset-top)); right:10px; display:flex; flex-direction:column; gap:8px; z-index:3;}
+.mapFloatBtn{width:38px; height:38px; border-radius:11px; background:rgba(22,27,38,.85); border:1px solid rgba(255,255,255,.1); backdrop-filter:blur(6px); display:flex; align-items:center; justify-content:center; color:var(--text); cursor:pointer;}
+.mapFloatBtn.active{background:var(--accent); border-color:var(--accent);}
+.mapFloatPill{position:absolute; top:max(10px, env(safe-area-inset-top)); left:10px; max-width:58%; background:rgba(22,27,38,.85); backdrop-filter:blur(6px); border:1px solid rgba(255,255,255,.1); border-radius:10px; padding:7px 11px; font-size:11.5px; font-weight:600; color:var(--text); display:flex; align-items:center; gap:6px; z-index:3; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;}
+.mapFloatPill .icon{font-size:15px; color:var(--accent-light); flex-shrink:0;}
+/* checkbox-as-icon-toggle: the real input stays, just visually hidden and re-skinned via its label */
+.chkIconBtn{position:relative;}
+.chkIconBtn input{position:absolute; inset:0; opacity:0; margin:0; cursor:pointer;}
+.chkIconBtn .icon{pointer-events:none;}
+
+/* chip picker rows (used for basemap / studio style / music - all real <select>s, driven via a small adapter) */
+.chipRow{display:flex; gap:8px; overflow-x:auto; -webkit-overflow-scrolling:touch; scroll-snap-type:x proximity; padding:2px 16px 6px;}
+.chipRow::-webkit-scrollbar{display:none;}
+.styleChip{flex:0 0 auto; width:64px; display:flex; flex-direction:column; align-items:center; gap:4px; scroll-snap-align:start; background:none; border:none; padding:0; cursor:pointer;}
+.styleChip .thumb{width:64px; height:46px; border-radius:9px; border:2px solid var(--border); background:linear-gradient(135deg,#283246,#11151f);}
+.styleChip.active .thumb{border-color:var(--accent);}
+.styleChip .lbl{font-size:8.5px; color:var(--muted); text-align:center; line-height:1.15; max-width:64px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;}
+.styleChip.active .lbl{color:var(--accent-light); font-weight:700;}
+.trackChip{flex:0 0 auto; width:150px; scroll-snap-align:start; background:var(--panel2); border:1px solid var(--border); border-radius:11px; padding:8px 10px; display:flex; flex-direction:column; gap:3px; text-align:left; color:var(--text); cursor:pointer;}
+.trackChip.active{border-color:var(--accent); background:var(--accent-tint);}
+.trackChip .nm{font-size:12px; font-weight:700;}
+.trackChip .mo{font-size:9.5px; color:var(--muted);}
+
+/* bottom sheet over the map (Places) */
+.sheet{position:absolute; left:0; right:0; bottom:0; max-height:58%; background:rgba(22,27,38,.88); backdrop-filter:blur(16px); -webkit-backdrop-filter:blur(16px); border-radius:18px 18px 0 0; border-top:1px solid rgba(255,255,255,.08); box-shadow:0 -10px 26px rgba(0,0,0,.35); z-index:4; display:flex; flex-direction:column; padding-top:8px; overflow-y:auto;}
+.sheetHandle{width:34px; height:4px; border-radius:2px; background:rgba(255,255,255,.22); margin:0 auto 6px; flex-shrink:0;}
+.section-label{font-size:10px; font-weight:700; text-transform:uppercase; letter-spacing:.06em; color:var(--muted); margin:0 0 4px; padding:0 16px;}
+
+/* the real #waypointList, re-skinned from a vertical list into a horizontal card row. */
+#waypointList{list-style:none; margin:0; padding:2px 16px 6px; display:flex; gap:8px; overflow-x:auto; -webkit-overflow-scrolling:touch;}
+.stopRow{flex:0 0 auto; width:148px; display:grid; grid-template-columns:20px 1fr; grid-template-rows:auto auto auto; gap:4px 6px; background:var(--panel); border:1px solid var(--border); border-radius:13px; padding:9px; align-items:start;}
+.stopRow .idx{width:18px; height:18px; border-radius:50%; background:var(--accent); color:#fff; font-size:9.5px; font-weight:700; display:flex; align-items:center; justify-content:center;}
+.stopRow .name{grid-column:2; font-size:11px;}
+.stopRow .name input.rowNameInput{font-size:12px; padding:5px 7px; margin-bottom:2px;}
+.stopRow .name small{display:block; color:var(--muted); font-size:9.5px;}
+.stopRow .ctl{grid-column:1 / -1; display:flex; flex-wrap:wrap; gap:4px;}
+.stopRow .ctl select, .stopRow .ctl input{flex:1 1 100%; font-size:11px; padding:5px 6px;}
+.stopRow .ctl button{flex:1 1 28%; padding:4px 3px; font-size:9px; border-radius:6px; border:1px solid var(--border); background:var(--panel2); color:var(--muted);}
+.stopRow .ctl button.remove{flex:0 0 22px; color:var(--danger); font-size:13px; line-height:1;}
+.addStopCard{flex:0 0 auto; width:150px; background:var(--panel); border:1.5px dashed var(--border); border-radius:13px; padding:9px; display:flex; flex-direction:column; gap:6px;}
+.addStopCard input, .addStopCard select{font-size:11.5px; padding:6px 7px;}
+.addStopCard button.btn{font-size:11.5px; padding:7px;}
+
+#legend{display:flex; flex-wrap:wrap; gap:5px 12px; padding:0 16px;}
+.legendRow{display:flex; align-items:center; gap:5px; font-size:10.5px; color:var(--muted);}
+.legendRow img{width:14px; height:14px; object-fit:contain;}
+.swatch{width:12px; height:2px; border-radius:1px; flex-shrink:0;}
+#status{font-size:11px; color:var(--accent-light); min-height:14px; padding:2px 16px 0;} #status.error{color:var(--danger);}
+
+/* ================= Studio modal (Layout / Record) - the real #storyModal, restyled Snapseed-style ================= */
+#storyModal{position:fixed; inset:0; z-index:5000; background:var(--bg); display:flex; flex-direction:column;}
+#storyModal[hidden]{display:none;}
+.storyBar{height:38px; flex-shrink:0; display:flex; align-items:center; justify-content:space-between; padding:0 6px; padding-top:max(0px, env(safe-area-inset-top));}
+.storyBar .barTitle{display:none;}
+#storyBack{background:none; border:none; color:var(--muted); display:flex; align-items:center; justify-content:center; width:32px; height:32px; font-size:0;}
+#studioStepLabel{font-size:11px; color:var(--muted); font-weight:600; letter-spacing:.02em;}
+.storyBody{flex:1; min-height:0; display:flex; flex-direction:column;}
+.storyStage{flex:1; min-height:0; position:relative; display:flex; align-items:center; justify-content:center; padding:2px 8px;}
+.storyStageInner{position:relative; height:100%; max-height:100%; width:auto; max-width:100%; aspect-ratio:9/16; border-radius:12px; overflow:hidden; background:#000; box-shadow:0 8px 28px rgba(0,0,0,.4);}
+#storyCanvas{width:100%; height:100%; display:block;}
+#txGuide{position:absolute; border:2px dashed #ffb703; pointer-events:none; display:none; border-radius:4px;}
+#storyLoading{position:absolute; inset:0; display:flex; align-items:center; justify-content:center; text-align:center; padding:24px; background:rgba(0,0,0,.7); font-size:13px;}
+.playRow{position:absolute; left:0; right:0; bottom:8px; display:flex; flex-direction:column; align-items:center; gap:6px; padding:0 14px;}
+.playBtns{display:flex; gap:8px; align-items:center;}
+.roundBtn{width:34px; height:34px; border-radius:50%; background:rgba(13,17,26,.75); border:1px solid rgba(255,255,255,.12); display:flex; align-items:center; justify-content:center; color:var(--text); backdrop-filter:blur(4px); font-size:0;}
+#spPlay .icon, #spRestart .icon{font-size:16px;}
+#spTime{font-size:10.5px; color:rgba(255,255,255,.85); background:rgba(13,17,26,.6); padding:2px 8px; border-radius:8px; font-variant-numeric:tabular-nums;}
+#spScrub{width:100%; accent-color:var(--accent);}
+
+.storyPanel{width:100%;}
+/* the thin bottom strip: swaps between an icon row and one slim control, never both */
+.toolZone{flex-shrink:0; background:var(--panel); border-top:1px solid var(--border); padding-bottom:env(safe-area-inset-bottom);}
+.toolIcons{display:flex; justify-content:space-around; align-items:center; height:58px; padding:0 6px;}
+.toolBtn{display:flex; flex-direction:column; align-items:center; gap:2px; background:none; border:none; color:var(--muted); font-size:9px; font-weight:600; padding:4px 6px; cursor:pointer;}
+.toolBtn .icon{font-size:20px;}
+.toolBtn.active, .toolBtn.active .icon{color:var(--accent-light);}
+
+.ctrlBar{display:none; padding:6px 12px 10px; max-height:46vh; overflow-y:auto;}
+.ctrlBar.show{display:block;}
+.ctrlHead{display:flex; align-items:center; justify-content:space-between; height:24px; margin-bottom:2px;}
+.ctrlHead button{background:none; border:none; color:var(--muted); display:flex; align-items:center; justify-content:center; width:26px; height:26px;}
+.ctrlHead button.ok{color:var(--accent-light);}
+.ctrlHead .tag{font-size:10.5px; font-weight:700; color:var(--heading); text-transform:uppercase; letter-spacing:.04em;}
+.ctrlRow{display:flex; align-items:center; gap:8px; padding:3px 0;}
+.ctrlRow input[type=range]{width:100%; accent-color:var(--accent); margin:0;}
+.ctrlRow .ctrlIco{font-size:15px; color:var(--muted); flex-shrink:0;}
+.toggleRow{display:flex; align-items:center; justify-content:space-between; padding:4px 2px;}
+.toggleRow span{font-size:12px; font-weight:600;}
+.toggleRow input[type=checkbox]{width:34px; height:20px; accent-color:var(--accent);}
+
+.fmtRow{display:flex; gap:6px; margin-bottom:6px;}
+.fmtPill{flex:1; text-align:center; padding:7px; border-radius:9px; border:1px solid var(--border); background:var(--panel2); font-size:11.5px; font-weight:700; color:var(--text); cursor:pointer;}
+.fmtPill.active{background:var(--accent-tint); border-color:var(--accent); color:var(--accent-light);}
+.fmtBtn.active{background:var(--accent-tint) !important; color:var(--accent-light) !important; border-color:var(--accent) !important;}
+
+/* multi-item text editor */
+#txList{list-style:none; margin:0; padding:0; display:flex; gap:6px; overflow-x:auto; -webkit-overflow-scrolling:touch;}
+#txList li{flex:0 0 auto; display:flex;}
+#txList li button{max-width:110px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; padding:6px 10px; border-radius:8px; border:1px solid var(--border); background:var(--panel2); color:var(--text); font-size:11px;}
+#txList li button.on{border-color:var(--accent); color:var(--accent-light);}
+#txList li input[type=checkbox]{align-self:center; margin-right:3px; accent-color:var(--accent);}
+#txAdd{flex-shrink:0; width:30px; height:30px; border-radius:50%; background:var(--accent); color:#fff; border:none; font-size:16px; line-height:1; padding:0;}
+#txEditor{margin-top:8px; display:flex; flex-direction:column; gap:6px;}
+#txText{min-height:44px; font-size:13px; resize:vertical;}
+.fmtTriplet{display:flex; gap:5px;}
+.fmtTriplet button{width:30px; height:30px; border-radius:7px; border:1px solid var(--border); background:var(--panel2); color:var(--text); font-size:12px;}
+.fmtTriplet button.active{border-color:var(--accent); color:var(--accent-light); background:var(--accent-tint);}
+input[type=color]{width:30px; height:30px; padding:0; border:1px solid var(--border); background:var(--panel2); border-radius:7px;}
+.framePreviewRow{display:flex; align-items:center; gap:8px;}
+.framePreviewRow img{width:36px; height:36px; object-fit:cover; border:1px solid var(--border); border-radius:6px; background:repeating-conic-gradient(#eee 0% 25%, #fff 0% 50%) 50%/8px 8px;}
+.framePreviewRow span{font-size:11px; color:var(--muted); flex:1; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;}
+
+.bigRecord{margin:2px 16px 8px;}
+.bigRecord button.btn{width:100%; height:42px; font-size:13.5px;}
+#recCtlRow{display:flex; gap:8px; margin:2px 16px 8px;}
+#recCtlRow button{flex:1;}
+#spProgWrap{display:flex; align-items:center; gap:8px; margin:2px 16px 4px;}
+#spProg{flex:1; height:8px; accent-color:var(--accent);}
+#spProgTxt{font-size:11px; color:var(--muted); min-width:34px; text-align:right;}
+.spin{width:13px; height:13px; flex-shrink:0; border:2px solid rgba(127,127,127,.3); border-top-color:currentColor; border-radius:50%; display:inline-block; animation:tmspin .7s linear infinite;} @keyframes tmspin{to{transform:rotate(360deg);}}
+#exHint, #spStatus{font-size:11px; color:var(--muted); line-height:1.4; margin:0 16px 4px;} #spStatus{color:var(--accent-light); min-height:14px;}
+#spJson{margin:0 16px 4px; font-size:11.5px; background:none; border:none; color:var(--accent-light); text-decoration:underline; padding:0; text-align:left;}
+
+/* ---------- persistent bottom tab bar - sits above everything, drives the real buttons above ---------- */
+#tmTabBar{position:fixed; left:0; right:0; bottom:0; z-index:9000; background:var(--panel); border-top:1px solid var(--border); display:none; padding-bottom:env(safe-area-inset-bottom);}
+#tmTabBar.show{display:flex;}
+#tmTabBar button{flex:1; background:none; border:none; color:var(--muted); display:flex; flex-direction:column; align-items:center; gap:2px; padding:7px 0 6px; font-size:10px; font-weight:600;}
+#tmTabBar button .icon{font-size:20px;}
+#tmTabBar button.active{color:var(--accent-light);}
+/* the main flow's own bottom edge needs room for the fixed tab bar */
+body.tmTabsOn #manualView, body.tmTabsOn #storyModal{bottom:54px;}
+body.tmTabsOn #manualView{inset:0 0 54px 0;}
+body.tmTabsOn #storyModal{inset:0 0 54px 0;}
+
+#storyMapHost{position:fixed; left:-20000px; top:0; width:1080px; height:1920px; pointer-events:none;}
+#frameOverlay{position:absolute; width:1px; height:1px; opacity:0; pointer-events:none;}
+</style>
+</head>
+<body>
+
+<div id="manualView">
+<div id="backdrop"></div>
+
+<div id="mapWrap">
+  <div id="map"></div>
+
+  <div class="mapFloatPill" id="mapStylePillRow" title="Map style"><span class="material-symbols-rounded icon">palette</span><span id="mapStylePillLabel">Style</span></div>
+  <div class="mapFloat">
+    <label class="chkIconBtn mapFloatBtn" id="terrainFloatBtn" title="3D terrain"><input type="checkbox" id="terrainChk" checked><span class="material-symbols-rounded icon icon-fill">view_in_ar</span></label>
+    <button class="mapFloatBtn" id="clickModeFloatBtn" title="Tap the map to add a stop"><span class="material-symbols-rounded icon">add_location_alt</span></button>
+  </div>
+  <!-- the real style select app.js populates and binds to - kept for correctness, represented above by the pill -->
+  <select id="basemapSel" hidden></select>
+  <!-- the real click-to-add toggle button app.js owns (it rewrites this button's own text on every click, so it
+       is kept off-screen and forwarded to from clickModeFloatBtn above rather than shown directly) -->
+  <button id="clickModeBtn" type="button" aria-pressed="false" style="position:absolute; width:1px; height:1px; opacity:0; pointer-events:none;"></button>
+  <!-- desktop-only controls this layout has no visible equivalent for: kept present (app.js binds
+       listeners/text to them at load) but inert. menuBtn/storyBtnMap belonged to the old hamburger-drawer
+       mobile treatment this redesign replaces; openStoryBtn is triggered indirectly by the Layout/Record
+       tabs instead of shown; storyHint is the old sidebar's stop-count caption (status/wpCount cover this). -->
+  <button id="menuBtn" type="button" aria-expanded="false" style="position:absolute; width:1px; height:1px; opacity:0; pointer-events:none;"></button>
+  <button id="storyBtnMap" type="button" disabled style="position:absolute; width:1px; height:1px; opacity:0; pointer-events:none;"></button>
+  <button id="openStoryBtn" type="button" disabled style="position:absolute; width:1px; height:1px; opacity:0; pointer-events:none;"></button>
+  <span id="storyHint" style="position:absolute; width:1px; height:1px; opacity:0; overflow:hidden;"></span>
+
+  <div id="attributionBar"><span id="attributionBarText"></span></div>
+
+  <div class="sheet" id="placesSheet">
+    <div class="sheetHandle"></div>
+
+    <div class="section-label">Your stops (<span id="wpCount">0</span>)</div>
+    <div id="waypointList"></div>
+
+    <div style="padding:0 16px 8px;">
+      <div class="addStopCard">
+        <label for="placeInput" style="font-size:10px;">Place or "lat, lon"</label>
+        <input type="text" id="placeInput" placeholder="e.g. Delhi or 12.97, 77.59" autocomplete="off">
+        <div class="row" style="gap:6px;">
+          <select id="modeIn" style="flex:1.2;"></select>
+          <input type="date" id="dateIn" style="flex:1;">
+        </div>
+        <button class="btn primary" id="addBtn" type="button">Add stop</button>
+        <span class="hint" style="font-size:9.5px;">First stop needs no mode. Tap the pin icon on the map to add by tapping instead.</span>
+      </div>
+    </div>
+
+    <div id="status" role="status" aria-live="polite"></div>
+
+    <div class="section-label">Legend</div>
+    <div id="legend"></div>
+
+    <div style="display:flex; gap:8px; padding:8px 16px 4px;">
+      <button class="btn" id="showOnMapBtn" type="button" style="flex:1;">Fit to stops</button>
+      <button class="btn" id="clearBtn" type="button" style="flex:1;">Clear all</button>
+    </div>
+    <div style="padding:0 16px 14px;">
+      <button class="btn" id="changeSrc" type="button" style="width:100%;"><span class="material-symbols-rounded icon" style="font-size:15px; vertical-align:-3px;">cloud_upload</span>&nbsp; Import Timeline instead</button>
+    </div>
+  </div>
+</div>
+</div>
+
+<!-- ================= Import Google Timeline (secondary flow, plain form) ================= -->
+<div id="importView" hidden>
+  <div class="impBox">
+    <h1>Import Google Timeline</h1>
+    <div class="card">
+      <label for="tlFile">Timeline export (.json)</label>
+      <input type="file" id="tlFile" accept="application/json,.json">
+      <span class="hint">Android: Settings -&gt; Location -&gt; Timeline -&gt; Export Timeline data -&gt; Continue -&gt; Save.<br>Apple: Google Maps app -&gt; profile icon -&gt; Settings -&gt; Location &amp; Privacy -&gt; Export Timeline data -&gt; Save.</span>
+      <button class="btn" id="tlSample" type="button">Try a synthetic sample year</button>
+      <span class="hint">Read in your browser only - the file is never uploaded. Only ~5 km grid cells are sent to OpenStreetMap to name cities.</span>
+    </div>
+    <div class="card" id="tlOptions" hidden>
+      <label for="tlYear">Year</label><select id="tlYear"></select>
+      <div class="chk"><input type="checkbox" id="tlHide" checked><label for="tlHide">Hide my home (show city level only)</label></div>
+      <div class="chk"><input type="checkbox" id="tlWalk"><label for="tlWalk">Include walking &amp; cycling</label></div>
+      <div id="tlInfo" class="hint" aria-live="polite"></div>
+      <button class="btn" id="tlClear" type="button">Clear imported trips</button>
+    </div>
+    <div id="impStatus" role="status" aria-live="polite" class="hint"></div>
+    <div class="row"><button class="btn" id="impBack" type="button">&#8592; Change source</button><button class="btn primary" id="tlGo" type="button" disabled>Next: Review trips &#8594;</button></div>
+    <button class="btn" id="tlSkip" type="button" hidden>Skip place naming and continue</button>
+  </div>
+</div>
+
+<!-- ================= Start screen (#startModal) ================= -->
+<div id="startModal" role="dialog" aria-modal="true" aria-labelledby="startTitle">
+  <div class="startBox">
+    <h1 id="startTitle">TraWeller Map</h1>
+    <p>Turn your journey into a route map, a GIF or a 9:16 story video. Everything runs in your browser. How do you want to start?</p>
+    <div class="startCards">
+      <button class="startCard" id="startManual" type="button"><span class="material-symbols-rounded si">edit</span><span><strong>Enter manually</strong><span class="d">Add stops with place, mode of transport and date.</span></span></button>
+      <button class="startCard" id="startTimeline" type="button"><span class="material-symbols-rounded si">cloud_upload</span><span><strong>Import Google Timeline</strong><span class="d">Upload your Timeline .json. Trips are cleaned and your home is hidden.</span></span></button>
+    </div>
+  </div>
+</div>
+
+<!-- ================= Studio (#storyModal) = Layout + Record screens, Snapseed-style ================= -->
+<div id="storyModal" role="dialog" aria-modal="true" aria-label="TraWeller Map studio" hidden>
+  <div class="storyBar">
+    <button id="storyBack" type="button"><span class="material-symbols-rounded icon">arrow_back</span><span style="position:absolute; width:1px; height:1px; overflow:hidden;">Back to editor</span></button>
+    <span id="studioStepLabel"></span>
+    <span class="barTitle">TraWeller Map studio (9:16)</span>
+  </div>
+  <div class="storyBody">
+    <div class="storyStage" id="storyStage">
+      <div class="storyStageInner">
+        <canvas id="storyCanvas" width="1080" height="1920" role="img" aria-label="Animated travel story preview"></canvas>
+        <div id="txGuide"></div>
+        <div id="storyLoading">Preparing map&hellip;</div>
+        <div class="playRow">
+          <input type="range" id="spScrub" min="0" max="100" step="0.01" value="0" aria-label="Timeline position">
+          <div class="playBtns">
+            <button class="roundBtn" id="spPlay" type="button" aria-pressed="false"><span class="material-symbols-rounded icon icon-fill">play_arrow</span></button>
+            <span id="spTime">0:00 / 0:00</span>
+            <button class="roundBtn" id="spRestart" type="button"><span class="material-symbols-rounded icon">refresh</span></button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="storyPanel">
+      <div id="stepLayout">
+        <div class="toolZone">
+          <div class="toolIcons" id="layoutIcons">
+            <button class="toolBtn" data-panel="lp-style" type="button"><span class="material-symbols-rounded icon">palette</span>Style</button>
+            <button class="toolBtn" data-panel="lp-3d" type="button"><span class="material-symbols-rounded icon">view_in_ar</span>3D</button>
+            <button class="toolBtn" data-panel="lp-text" type="button"><span class="material-symbols-rounded icon">text_fields</span>Text</button>
+            <button class="toolBtn" data-panel="lp-frame" type="button"><span class="material-symbols-rounded icon">image</span>Frame</button>
+            <button class="toolBtn" data-panel="lp-title" type="button"><span class="material-symbols-rounded icon">label</span>Title</button>
+          </div>
+
+          <div class="ctrlBar" id="lp-style">
+            <div class="ctrlHead"><button class="closeTool"><span class="material-symbols-rounded icon">close</span></button><span class="tag">Map style</span><button class="ok closeTool"><span class="material-symbols-rounded icon">check</span></button></div>
+            <div class="chipRow" id="spBaseChips"></div>
+            <div class="ctrlRow"><span class="material-symbols-rounded icon ctrlIco">dark_mode</span><input type="range" id="spDark" min="0" max="90" value="25"></div>
+            <select id="spBase" hidden></select>
+          </div>
+
+          <div class="ctrlBar" id="lp-3d">
+            <div class="ctrlHead"><button class="closeTool"><span class="material-symbols-rounded icon">close</span></button><span class="tag">3D &amp; overlays</span><button class="ok closeTool"><span class="material-symbols-rounded icon">check</span></button></div>
+            <div class="toggleRow"><span>3D terrain</span><input type="checkbox" id="spTerrain" checked></div>
+            <div class="toggleRow"><span>India boundary (DataMeet)</span><input type="checkbox" id="indiaBoundaryChk"></div>
+          </div>
+
+          <div class="ctrlBar" id="lp-text">
+            <div class="ctrlHead"><button class="closeTool"><span class="material-symbols-rounded icon">close</span></button><span class="tag">Text</span><button class="ok closeTool"><span class="material-symbols-rounded icon">check</span></button></div>
+            <div style="display:flex; align-items:center; gap:6px;">
+              <ul id="txList" aria-label="Text items"></ul>
+              <button id="txAdd" type="button" title="Add text">+</button>
+            </div>
+            <div id="txEditor" hidden>
+              <textarea id="txText" rows="2" placeholder="Text"></textarea>
+              <div class="row" style="align-items:center;">
+                <select id="txFont" style="flex:1.4;"></select>
+                <input type="color" id="txColor" value="#ffffff">
+                <div class="fmtTriplet">
+                  <button class="fmtBtn" id="txB" type="button" aria-pressed="false" aria-label="Bold"><b>B</b></button>
+                  <button class="fmtBtn" id="txI" type="button" aria-pressed="false" aria-label="Italic"><i>I</i></button>
+                  <button class="fmtBtn" id="txU" type="button" aria-pressed="false" aria-label="Underline"><u>U</u></button>
+                </div>
+              </div>
+              <label for="txSize" style="font-size:11px;">Size <span id="txSizeV"></span></label>
+              <input type="range" id="txSize" min="16" max="220" value="64">
+              <label for="txX" style="font-size:11px;">Horizontal position</label><input type="range" id="txX" min="0" max="100" value="50">
+              <label for="txY" style="font-size:11px;">Vertical position</label><input type="range" id="txY" min="0" max="100" value="50">
+              <button class="btn" id="txDel" type="button" style="align-self:flex-start;">Delete this text</button>
+              <span class="hint" id="txHint">Tip: drag the text on the preview to move it.</span>
+            </div>
+          </div>
+
+          <div class="ctrlBar" id="lp-frame">
+            <div class="ctrlHead"><button class="closeTool"><span class="material-symbols-rounded icon">close</span></button><span class="tag">Frame overlay</span><button class="ok closeTool"><span class="material-symbols-rounded icon">check</span></button></div>
+            <label for="frameInput" class="hint">PNG or SVG, drawn over every frame</label>
+            <input type="file" id="frameInput" accept="image/png,image/svg+xml">
+            <div class="framePreviewRow" id="framePreviewRow" style="display:none;"><img id="frameThumb" alt="Frame preview"><span id="frameName"></span><button class="btn" id="removeFrameBtn" type="button">Remove</button></div>
+          </div>
+
+          <div class="ctrlBar" id="lp-title">
+            <div class="ctrlHead"><button class="closeTool"><span class="material-symbols-rounded icon">close</span></button><span class="tag">Map title</span><button class="ok closeTool"><span class="material-symbols-rounded icon">check</span></button></div>
+            <input type="text" id="titleInput" placeholder="e.g. My 2026 in motion">
+          </div>
+        </div>
+        <div class="bigRecord"><button class="btn primary" id="toRecordBtn" type="button">Next: Record &amp; export &rarr;</button></div>
+      </div>
+
+      <div id="stepRecord" hidden>
+        <!-- reached via the Layout tab when Record is showing; no visible back-to-layout button in this
+             layout since the tab bar covers that -->
+        <button id="toLayoutBtn" type="button" style="position:absolute; width:1px; height:1px; opacity:0; pointer-events:none;"></button>
+        <div class="toolZone">
+          <div class="toolIcons" id="recordIcons">
+            <button class="toolBtn" data-panel="rp-music" type="button"><span class="material-symbols-rounded icon">music_note</span>Music</button>
+            <button class="toolBtn" data-panel="rp-format" type="button"><span class="material-symbols-rounded icon">movie</span>Format</button>
+          </div>
+
+          <div class="ctrlBar" id="rp-music">
+            <div class="ctrlHead"><button class="closeTool"><span class="material-symbols-rounded icon">close</span></button><span class="tag">Background music</span><button class="ok closeTool"><span class="material-symbols-rounded icon">check</span></button></div>
+            <div class="chipRow" id="spMusicChips"></div>
+            <p class="hint" id="spMusicHint" style="padding:0 16px;"></p>
+            <div id="spMusicTrim" hidden style="padding:0 16px;">
+              <button class="btn" id="spMusicPreview" type="button" aria-pressed="false" style="margin-bottom:6px;">Listen</button>
+              <label for="spMusicStart" style="font-size:11px;">Start at <span id="spMusicStartV">0:00</span></label>
+              <input type="range" id="spMusicStart" min="0" max="0" step="1" value="0">
+              <div class="chk"><input type="checkbox" id="spMusicLoop" checked><label for="spMusicLoop">Loop to fill the whole video</label></div>
+            </div>
+            <select id="spMusic" hidden></select>
+            <audio id="musicPlayer" preload="metadata"></audio>
+          </div>
+
+          <div class="ctrlBar" id="rp-format">
+            <div class="ctrlHead"><button class="closeTool"><span class="material-symbols-rounded icon">close</span></button><span class="tag">Export format</span><button class="ok closeTool"><span class="material-symbols-rounded icon">check</span></button></div>
+            <div class="fmtRow" id="fmtPills">
+              <button class="fmtPill active" data-val="video" type="button">Video</button>
+              <button class="fmtPill" data-val="gif" type="button">GIF</button>
+              <button class="fmtPill" data-val="image" type="button">Image</button>
+            </div>
+            <select id="exFormat" hidden><option value="video">Video (recorded in this browser)</option><option value="gif">Animated GIF</option><option value="image">Static image (PNG)</option></select>
+
+            <div id="optVideo">
+              <label for="spVideoFormat" style="font-size:11px;">Video format</label>
+              <select id="spVideoFormat"><option value="mp4">MP4 (recommended)</option><option value="webm">WebM (smaller file)</option></select>
+              <p class="hint" id="spVideoFormatHint"></p>
+              <label for="spSpeed" style="font-size:11px;">Playback &amp; export speed</label>
+              <select id="spSpeed"><option value="1" selected>1&times;</option><option value="1.25">1.25&times;</option><option value="1.5">1.5&times;</option><option value="2">2&times;</option><option value="2.5">2.5&times;</option></select>
+            </div>
+            <div id="optGif" hidden>
+              <div class="row">
+                <div><label for="spGifSize" style="font-size:11px;">GIF size</label><select id="spGifSize"><option value="270">Small 270&times;480</option><option value="360" selected>Medium 360&times;640</option><option value="540">Large 540&times;960</option></select></div>
+                <div><label for="spGifSpeed" style="font-size:11px;">GIF speed</label><select id="spGifSpeed"><option value="auto" selected>Auto (&le;40 s)</option><option value="1">1&times;</option><option value="2">2&times;</option><option value="4">4&times;</option></select></div>
+              </div>
+            </div>
+            <div id="optImg" hidden>
+              <label for="imgWhich" style="font-size:11px;">Image of</label>
+              <select id="imgWhich"><option value="now">Current preview frame</option><option value="final">Final overview of all routes</option><option value="card">Summary card</option></select>
+            </div>
+          </div>
+        </div>
+
+        <div class="bigRecord" id="exGoRow"><button class="btn primary" id="exGo" type="button">Record video</button><button class="btn" id="spGifCancel" type="button" hidden style="margin-top:6px; width:100%;">Cancel</button></div>
+        <div id="recCtlRow" hidden><button class="btn" id="spRecPause" type="button" aria-pressed="false">Pause</button><button class="btn" id="spRecStop" type="button">Stop</button></div>
+        <div id="spProgWrap" hidden><span id="spProgSpin" class="spin" hidden aria-hidden="true"></span><progress id="spProg" max="100" value="0"></progress><span id="spProgTxt">0%</span></div>
+        <button id="spJson" type="button">Download story data (.json) for the MP4 script</button>
+        <p class="hint" id="exHint">Video records in real time - keep this tab visible. For a guaranteed MP4 regardless of browser, download the story data and run export-video.mjs.</p>
+        <div id="spStatus" role="status" aria-live="polite"></div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ================= persistent bottom tab bar (new - drives the real buttons above) ================= -->
+<div id="tmTabBar">
+  <button id="tmTabPlaces" type="button"><span class="material-symbols-rounded icon icon-fill">location_on</span>Places</button>
+  <button id="tmTabLayout" type="button"><span class="material-symbols-rounded icon">palette</span>Layout</button>
+  <button id="tmTabRecord" type="button"><span class="material-symbols-rounded icon">fiber_manual_record</span>Record</button>
+</div>
+
+<div id="storyMapHost" aria-hidden="true"></div>
+<img id="frameOverlay" alt="" hidden>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/maplibre-gl/4.7.1/maplibre-gl.js"></script>
+<script>
+/*__LOGIC__*/
+</script>
+<script>
+/*__GIF__*/
+</script>
+<script>
+/*__APP__*/
+</script>
+<script>
+/* =====================================================================================
+   Mobile adapter - additive only. Never calls into app.js's closed-over functions
+   directly (they aren't exposed); every interaction here either (a) restyles a real
+   element app.js already binds to, or (b) forwards to the real element's own click /
+   value+change, so app.js's own logic runs completely unmodified.
+===================================================================================== */
+(function(){
+  "use strict";
+  function $(id){ return document.getElementById(id); }
+  function fwd(id){ var el = $(id); if (el) el.click(); }
+
+  // ---------- tab bar visibility + active state ----------
+  var tabBar = $("tmTabBar");
+  function showTabs(){ document.body.classList.add("tmTabsOn"); tabBar.classList.add("show"); }
+  function setActiveTab(name){
+    ["tmTabPlaces", "tmTabLayout", "tmTabRecord"].forEach(function(id){ $(id).classList.remove("active"); });
+    $("tmTab" + name).classList.add("active");
+  }
+  ["startManual", "startTimeline", "tlGo"].forEach(function(id){ var el = $(id); el && el.addEventListener("click", function(){ showTabs(); setActiveTab("Places"); }); });
+
+  $("tmTabPlaces").addEventListener("click", function(){
+    if (!$("storyModal").hidden) fwd("storyBack");
+    setActiveTab("Places");
+  });
+  $("tmTabLayout").addEventListener("click", function(){
+    if ($("storyModal").hidden) fwd("openStoryBtn");
+    else if ($("stepRecord").hidden === false) fwd("toLayoutBtn");
+    setActiveTab("Layout");
+  });
+  $("tmTabRecord").addEventListener("click", function(){
+    if ($("storyModal").hidden){ fwd("openStoryBtn"); fwd("toRecordBtn"); }
+    else fwd("toRecordBtn");
+    setActiveTab("Record");
+  });
+  // keep the tab highlight in sync when the real controls are used directly
+  $("storyBack").addEventListener("click", function(){ setActiveTab("Places"); });
+  $("toRecordBtn").addEventListener("click", function(){ setActiveTab("Record"); });
+  $("toLayoutBtn").addEventListener("click", function(){ setActiveTab("Layout"); });
+
+  // ---------- Snapseed-style tool row <-> control bar toggle (Layout / Record) ----------
+  function wireToolZone(iconsId){
+    var icons = $(iconsId);
+    icons.querySelectorAll(".toolBtn").forEach(function(btn){
+      btn.addEventListener("click", function(){
+        icons.querySelectorAll(".toolBtn").forEach(function(b){ b.classList.remove("active"); });
+        btn.classList.add("active");
+        icons.style.display = "none";
+        var zone = icons.closest(".toolZone");
+        zone.querySelectorAll(".ctrlBar").forEach(function(p){ p.classList.remove("show"); });
+        $(btn.dataset.panel).classList.add("show");
+      });
+    });
+  }
+  function closeToolZone(ctrlBarEl){
+    var zone = ctrlBarEl.closest(".toolZone");
+    zone.querySelector(".toolIcons").style.display = "flex";
+    zone.querySelectorAll(".ctrlBar").forEach(function(p){ p.classList.remove("show"); });
+    zone.querySelectorAll(".toolBtn").forEach(function(b){ b.classList.remove("active"); });
+  }
+  wireToolZone("layoutIcons"); wireToolZone("recordIcons");
+  document.querySelectorAll(".closeTool").forEach(function(btn){ btn.addEventListener("click", function(){ closeToolZone(btn.closest(".ctrlBar")); }); });
+
+  // ---------- chip-picker adapter: mirrors a real <select>'s options as a chip row,
+  // writes back into the select (value + dispatched change) so app.js's own
+  // listener runs unmodified. Re-synced whenever the row is actually shown, since
+  // some selects (spMusic) are fixed at load but basemapSel/spBase are too. ----------
+  function buildChipRow(container, selectEl, kind){
+    container.innerHTML = "";
+    var opts = selectEl.querySelectorAll("option");
+    opts.forEach(function(o){
+      var chip = document.createElement("button");
+      chip.type = "button";
+      if (kind === "style"){
+        chip.className = "styleChip" + (o.value === selectEl.value ? " active" : "");
+        chip.innerHTML = '<span class="thumb"></span><span class="lbl">' + o.textContent + "</span>";
+      } else {
+        chip.className = "trackChip" + (o.value === selectEl.value ? " active" : "");
+        var parts = o.textContent.split(" \u2013 ");
+        chip.innerHTML = '<span class="nm">' + parts[0] + '</span>' + (parts[1] ? '<span class="mo">' + parts[1] + "</span>" : "");
+      }
+      chip.addEventListener("click", function(){
+        selectEl.value = o.value;
+        selectEl.dispatchEvent(new Event("change", { bubbles: true }));
+        container.querySelectorAll("button").forEach(function(c){ c.classList.remove("active"); });
+        chip.classList.add("active");
+        if (kind === "style") $("mapStylePillLabel").textContent = o.textContent;
+      });
+      container.appendChild(chip);
+    });
+  }
+  // main-map style pill: tapping it opens a lightweight inline chip row beneath itself
+  var styleRowOpen = false, styleRowEl = null;
+  $("mapStylePillRow").addEventListener("click", function(){
+    if (styleRowOpen){ styleRowEl.remove(); styleRowOpen = false; return; }
+    styleRowEl = document.createElement("div");
+    styleRowEl.className = "chipRow";
+    styleRowEl.style.cssText = "position:absolute; top:52px; left:10px; right:10px; background:rgba(22,27,38,.9); backdrop-filter:blur(8px); border-radius:12px; z-index:3; padding:8px 8px;";
+    document.getElementById("mapWrap").appendChild(styleRowEl);
+    buildChipRow(styleRowEl, $("basemapSel"), "style");
+    styleRowOpen = true;
+  });
+  $("mapStylePillLabel").textContent = $("basemapSel").options[$("basemapSel").selectedIndex] ? $("basemapSel").options[$("basemapSel").selectedIndex].textContent : "Style";
+
+  // studio style chips + music chips: build once, re-sync active state each time their
+  // control bar opens (values can change between opens).
+  document.querySelector('[data-panel="lp-style"]').addEventListener("click", function(){ buildChipRow($("spBaseChips"), $("spBase"), "style"); });
+  document.querySelector('[data-panel="rp-music"]').addEventListener("click", function(){ buildChipRow($("spMusicChips"), $("spMusic"), "track"); });
+
+  // ---------- 3D floating toggle mirrors the real spTerrain/terrainChk... wait: the main
+  // map's own terrainChk IS the floating button's real input (direct reuse, no adapter
+  // needed - see markup). The click-to-add button needs forwarding because app.js
+  // rewrites clickModeBtn's own textContent on every click. ----------
+  $("clickModeFloatBtn").addEventListener("click", function(){
+    fwd("clickModeBtn");
+    $("clickModeFloatBtn").classList.toggle("active", $("clickModeBtn").classList.contains("active"));
+  });
+
+  // ---------- export format: 3 pills drive the real (hidden) #exFormat select ----------
+  document.querySelectorAll("#fmtPills .fmtPill").forEach(function(p){
+    p.addEventListener("click", function(){
+      $("exFormat").value = p.dataset.val;
+      $("exFormat").dispatchEvent(new Event("change", { bubbles: true }));
+      document.querySelectorAll("#fmtPills .fmtPill").forEach(function(o){ o.classList.remove("active"); });
+      p.classList.add("active");
+    });
+  });
+})();
+</script>
+</body>
+</html>
