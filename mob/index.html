@@ -1541,8 +1541,42 @@ function openStory(){
   $("spStatus").textContent = ""; closeMenu();
   try { history.pushState({ tmStory: 1 }, ""); storyHist = true; } catch (e) { storyHist = false; }
   st.title = $("titleInput").value.trim();
-  prepareStory().then(function(){ $("storyLoading").hidden = true; applyStoryLook(); render(0); updateTimeUI(); $("storyBack").focus(); })
+  prepareStory().then(function(){
+    applyStoryLook();
+    $("storyLoading").textContent = "Loading map tiles\u2026";
+    return warmStoryTiles();
+  }).then(function(){ $("storyLoading").hidden = true; render(0); updateTimeUI(); $("storyBack").focus(); })
     .catch(function(err){ $("storyLoading").textContent = err.message; });
+}
+// The story camera is driven purely by elapsed time (evalCamera), independent of
+// whether MapLibre has actually finished loading tiles for wherever it jumps to.
+// Reading the canvas for each frame happens synchronously (see seek()/compose()),
+// with no wait for "idle" - unlike renderFrameCanvas(), which does wait and is why
+// GIF/PNG export don't show this. At real-time playback speed the camera can reach
+// a newly-visited region before its tiles arrive, which paints as a black/blank
+// flash - most noticeable across a full recording since that is watched start to
+// finish. Sampling a few points along the planned path here, each jumped to and
+// awaited via the existing whenIdle() helper, pre-warms MapLibre's tile cache
+// before playback/recording starts so those tiles are already there by the time
+// the real-time camera gets there.
+function warmStoryTiles(){
+  if (!story) return Promise.resolve();
+  // Sampling a fixed number of points spread across the whole journey - rather than
+  // a few per trip - keeps this bounded regardless of trip count: a Timeline import
+  // can easily carry 50-100+ trips, and "a few per trip" multiplies that into
+  // hundreds of sequential tile-loading round trips before the Studio even opens.
+  // Sampling in time also naturally gives more samples to segments that get more
+  // animated screen time, without needing to special-case short/local trips.
+  var N = 24, times = [];
+  for (var k = 0; k < N; k++) times.push(story.total * k / (N - 1));
+  var i = 0;
+  function next(){
+    if (i >= times.length) return Promise.resolve();
+    var cam = evalCamera(times[i++]);
+    sm.jumpTo({ center: cam.c, zoom: cam.z, bearing: cam.b, pitch: cam.p });
+    return whenIdle(sm).then(next);
+  }
+  return next();
 }
 var storyHist = false, gifCancel = false, gifBusy = false;
 function closeStory(){ if ($("storyModal").hidden) return; pause(); gifCancel = true; if (recording){ try { recording.rec.stop(); } catch (e) {} recording = null; resetRecordUI(); } $("storyModal").hidden = true; document.body.classList.remove("modalOpen"); (source === "timeline" ? $("tlGo") : $("openStoryBtn")).focus(); }
